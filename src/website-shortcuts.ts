@@ -58,9 +58,10 @@ export function websiteShortcutScript(config: WebsiteShortcutConfig): string {
     return null;
   };
   const handler = event => {
-    if (!window.__dshChatShortcut || event.isComposing || event.repeat || event.defaultPrevented) return;
+    if (!window.__dshChatShortcut || event.isComposing || event.defaultPrevented) return;
     const next = action(event);
     if (!next) {
+      if (event.repeat) return;
       // DSH binds primary+N to New Session; inside CHAT it must create a website
       // conversation instead of a HARNESS session.
       const primaryDown = config.primary === 'meta' ? event.metaKey : event.ctrlKey;
@@ -73,7 +74,9 @@ export function websiteShortcutScript(config: WebsiteShortcutConfig): string {
     }
     event.preventDefault();
     event.stopImmediatePropagation();
-    try { console.log(marker + next); } catch {}
+    if (!event.repeat) {
+      try { console.log(marker + next); } catch {}
+    }
   };
   window.__dshChatShortcut = { config, handler };
   window.addEventListener('keydown', handler, true);

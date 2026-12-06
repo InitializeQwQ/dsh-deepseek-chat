@@ -327,6 +327,28 @@ export function DshChatWebSurface({ bridge, nativeBrowser }: PropsRuntime<'shell
     const COMPOSER_FOCUS_WINDOW = 30_000
     const COMPOSER_FOCUS_FAST = 1_500
     let composerFocusToken = 0
+    const restoreHostFocus = () => {
+      const focused = document.activeElement
+      if (focused === current || focused === document.body || focused === document.documentElement || !focused) {
+        hostFocusTarget.current?.focus({ preventScroll: true })
+      }
+    }
+    let previousGuestMode = bridge.getSnapshot().mode
+    const stopFocusHandoff = bridge.subscribe(() => {
+      const nextMode = bridge.getSnapshot().mode
+      if (nextMode === previousGuestMode) return
+      previousGuestMode = nextMode
+      if (nextMode === 'harness') {
+        composerFocusToken++
+        composerFocusPending.current = false
+        restoreHostFocus()
+      }
+    })
+    events.signal.addEventListener('abort', stopFocusHandoff, { once: true })
+    current.addEventListener('focus', () => {
+      // A native focus notification may land after the mode has changed.
+      if (bridge.getSnapshot().mode === 'harness') restoreHostFocus()
+    }, { signal: events.signal })
     const startComposerFocus = () => {
       const token = ++composerFocusToken
       void (async () => {
@@ -338,7 +360,7 @@ export function DshChatWebSurface({ bridge, nativeBrowser }: PropsRuntime<'shell
           // A hidden guest cannot take keyboard focus. Give the webview itself
           // focus first, exactly like clicking the page, then focus the composer.
           if (active() && approvedOrigin() && documentReady && current.getClientRects().length > 0) {
-            try { current.focus() } catch { /* focus is best effort */ }
+            try { current.focus({ preventScroll: true }) } catch { /* focus is best effort */ }
             try {
               if (parseComposerFocusResult(await executeScript(websiteComposerFocusScript()))) {
                 // The website can replace its composer after the initial data load,
@@ -348,7 +370,7 @@ export function DshChatWebSurface({ bridge, nativeBrowser }: PropsRuntime<'shell
                 const settledSnapshot = bridge.getSnapshot()
                 if (settledSnapshot.mode !== 'chat' || !settledSnapshot.modeEnabled || settledSnapshot.settingsOpen) return
                 if (active() && approvedOrigin() && documentReady && current.getClientRects().length > 0) {
-                  try { current.focus() } catch { /* best effort */ }
+                  try { current.focus({ preventScroll: true }) } catch { /* best effort */ }
                   try { await executeScript(websiteComposerFocusScript()) } catch { /* page may be repainting */ }
                 }
                 return
@@ -603,9 +625,7 @@ export function DshChatWebSurface({ bridge, nativeBrowser }: PropsRuntime<'shell
       const target = action === 'toggle' ? 'harness' : action
       // Give the host keyboard focus before hiding or releasing the guest.
       // A restored plugin panel may have no editor to claim focus afterwards.
-      if (target === 'harness' && document.activeElement === current) {
-        hostFocusTarget.current?.focus({ preventScroll: true })
-      }
+      if (target === 'harness') restoreHostFocus()
       bridge.selectMode(target)
     }, { signal: events.signal })
     const shortcutConfig = () => {

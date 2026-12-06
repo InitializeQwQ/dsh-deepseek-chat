@@ -2,6 +2,12 @@
 
 > 本文件只记录**当前**状态与最近一轮工作；历史候选细节见 [handoff-archive](handoff-archive.md)，按阶段的工作记录见 [worklog](worklog.md)，需求/架构/路线见 [requirements](requirements.md)、[architecture](architecture.md)、[roadmap](roadmap.md)。
 
+## 2026-12-06 快速切换 Tab 时保持键盘焦点
+
+从 CHAT 切回 HARNESS 时，同步取消此前的输入框聚焦重试。焦点仍在网页或暂时落到文档时，交回 DSH 的焦点目标。HARNESS 中迟到的 WebView 焦点事件也会交回 DSH。模式快捷键匹配后，按住产生的重复事件会被消费，每次实际按键切换一次。
+
+启动浏览器回归 110 项和快捷键单测 19 项通过，覆盖连续退出与重进、焦点暂时为空、迟到焦点和长按。预编译分发检查通过。实际上下文洞察页面尚待验收。
+
 ## 2026-12-06 Tab 切到插件页后的焦点交接
 
 CHAT 网页收到切回 HARNESS 的快捷键时，如果焦点仍在 WebView，先将键盘焦点交回 DSH 窗口，再恢复原面板。恢复的插件页即使没有输入框，下一次 Tab 也能继续切换。

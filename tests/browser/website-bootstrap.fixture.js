@@ -128,6 +128,8 @@ window.fixtureDone = (async () => {
   console.log = (...args) => { logged.push(args.join(' ')) }
   const pageTab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
   window.dispatchEvent(pageTab)
+  const repeatTab = new KeyboardEvent('keydown', { key: 'Tab', repeat: true, bubbles: true, cancelable: true })
+  window.dispatchEvent(repeatTab)
   const composingTab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
   Object.defineProperty(composingTab, 'isComposing', { value: true })
   window.dispatchEvent(composingTab)
@@ -141,6 +143,8 @@ window.fixtureDone = (async () => {
   delete window.__dshChatShortcut
   const sent = logged.filter(line => line.startsWith('dsh-chat-shortcut:'))
   check('the injected guest interceptor consumes the shortcut before the page', pageTab.defaultPrevented && sent.filter(line => line.endsWith(':toggle')).length === 1)
+  check('held Tab neither toggles again nor runs the default focus traversal',
+    repeatTab.defaultPrevented && sent.filter(line => line.endsWith(':toggle')).length === 1)
   check('IME composition keys stay with the page', !composingTab.defaultPrevented && sent.filter(line => line.endsWith(':toggle')).length === 1)
   check('primary+N in the guest is reported as a new CHAT conversation',
     newSessionKey.defaultPrevented && sent.includes('dsh-chat-shortcut:new') && !plainN.defaultPrevented)
@@ -162,6 +166,29 @@ window.fixtureDone = (async () => {
   window.addEventListener('keydown', event => { receivedTab = event === hostTab }, {capture:true, once:true})
   hostFocus.dispatchEvent(hostTab)
   check('the next Tab reaches the host capture path without clicking a plugin panel', receivedTab)
+  // A guest key can reach the host listener during native focus transfer too.
+  // Exercise same-turn exits and re-entries while the guest stays mounted.
+  for (let cycle = 0; cycle < 12; cycle++) {
+    patch({ mode: 'chat' })
+    first.focus()
+    if (cycle % 2 === 0) first.dispatchEvent(consoleEvent)
+    else patch({ mode: 'harness' }) // Mode switched through the host.
+    check('rapid mode exit returns keyboard focus to the host', document.activeElement === hostFocus)
+    first.focus()
+    check('late focus on the retained guest is returned to the host', document.activeElement === hostFocus)
+  }
+  patch({ mode: 'chat' })
+  document.activeElement.blur()
+  check('fixture can reproduce a guest exit with no focused element', document.activeElement === document.body)
+  first.dispatchEvent(consoleEvent)
+  check('a shortcut with no focused element still hands focus to the host', document.activeElement === hostFocus)
+  const pluginControl = document.createElement('button')
+  document.body.append(pluginControl)
+  patch({ mode: 'chat' })
+  pluginControl.focus()
+  patch({ mode: 'harness' })
+  check('mode exit preserves focus already owned by the plugin page', document.activeElement === pluginControl)
+  pluginControl.remove()
   patch({ mode: 'chat' }); await settle()
   const beforeNew = commands.length
   const newEvent = new Event('console-message')

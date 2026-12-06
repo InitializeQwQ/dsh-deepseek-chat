@@ -660,6 +660,7 @@ export function apply(ctx: Context): void {
           if (target) {
             event.preventDefault()
             event.stopImmediatePropagation()
+            if (event.repeat) return
             if (target === 'toggle') mode.select(mode.getSnapshot().mode === 'chat' ? 'harness' : 'chat')
             else mode.select(target)
             return
