@@ -167,6 +167,13 @@ html[data-dsh-chat-mode="chat"] [data-sidebar-scrollport]{grid-template-rows:0 0
 .dsh-chat-web-content{position:relative;flex:1;min-height:0;display:flex}.dsh-chat-webview{display:flex;width:100%;height:100%;flex:1;border:0}
 ${hostBackdropSelector} :is(.dsh-chat-main-anchor,.dsh-chat-web-surface){background:transparent}
 ${hostBackdropSelector} .dsh-chat-webview:not([data-dsh-chat-external-sign-in]){color-scheme:normal}
+/* Blur the host wallpaper underneath the transparent guest compositor. */
+.dsh-chat-composer-underlay{display:none;position:fixed;z-index:14;pointer-events:none;overflow:hidden}
+${hostBackdropSelector} .dsh-chat-composer-underlay:not([hidden]){display:block}
+.dsh-chat-composer-blur{position:absolute}
+/* Sample the skin's public composer hook even when HARNESS is unmounted. */
+.dsh-chat-composer-sample{position:absolute!important;width:0!important;height:0!important;visibility:hidden!important;pointer-events:none!important}
+:where(.dsh-chat-composer-sample){background-color:color-mix(in srgb,var(--dsw-alias-bg-layer-1,var(--dsw-alias-bg-base,#fff)) 76%,transparent);border:1px solid var(--dsw-alias-border-l3,#80808040);border-radius:var(--dsw-radius-lg,16px);backdrop-filter:blur(16px)}
 .dsh-chat-window-drag-row{position:absolute;left:0;z-index:3;display:none;pointer-events:none;user-select:none}
 html:is([data-platform="darwin"],[data-platform="win32"]) .dsh-chat-window-drag-row{display:block;-webkit-app-region:drag}
 .dsh-chat-window-drag-hole{position:absolute;top:0;height:100%;pointer-events:none;-webkit-app-region:no-drag}

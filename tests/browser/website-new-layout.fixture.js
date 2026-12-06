@@ -1,3 +1,4 @@
+import { parseComposerRect, readHostComposerPaint } from '../../src/website-composer-paint.ts'
 import { chatStyles } from '../../src/styles.ts'
 import { websiteCommandScript } from '../../src/website-navigation.ts'
 
@@ -15,7 +16,7 @@ window.fixtureDone = (async () => {
   const iconButton = '<div class="iconbtn" role="button" tabindex="0"><svg width="16" height="16"><path d="M1 1h14"/></svg></div>'
   const style = `<style>
     html,body{margin:0;height:100%;font:14px Arial}.host{height:780px;box-sizing:border-box;padding-top:41px;display:flex}
-    html,body,.host,main{background:white}textarea{background:white}
+    html,body,.host,main{background:white}textarea{background:white}._77cefa5{background:white;border:1px solid black;border-radius:4px}
     aside{position:relative;flex:none;width:261px;height:739px}main{flex:1;min-width:0}
     .toolbar{position:absolute;top:25px;left:198px;display:flex;gap:2px;width:50px;height:16px}
     .iconbtn{width:16px;height:16px;flex:none;display:flex;align-items:center;justify-content:center}
@@ -35,7 +36,7 @@ window.fixtureDone = (async () => {
       ${newChat ? '<div class="new-chat" tabindex="0"><div class="ds-icon"><svg width="16" height="16"><path d="M2 2h12"/></svg></div><span>开启新对话</span></div>' : ''}
       <div class="history"><a href="/a/chat/s/abc-123">Fixture conversation</a></div>
       ${profile ? '<div class="profile" tabindex="0"><div class="avatar"></div><div class="nickname">Fixture new account</div><div class="ds-icon more"><svg width="16" height="16"><path d="M1 1L8 8"/></svg></div></div>' : ''}
-    </aside><main><textarea aria-label="Fictional composer"></textarea></main></div>
+    </aside><main><div class="_77cefa5"><textarea class="_27c9245" aria-label="Fictional composer"></textarea></div></main></div>
   </body></html>`
   const compactPage = `<!doctype html><html><head><style>
     html,body{margin:0;height:100%;font:14px Arial}
@@ -53,7 +54,7 @@ window.fixtureDone = (async () => {
     doc.documentElement.setAttribute('data-dsh-chat-settings-theme-target', 'dark')
     doc.documentElement.setAttribute('data-dsh-chat-native-collapse-attempt', 'true')
   }
-  const run = (command = {type:'snapshot',showOriginal:false}, pathname = '/', backdrop = false) => frame.contentWindow.eval(`(()=>{const location={origin:'https://chat.deepseek.com',pathname:${JSON.stringify(pathname)}};return ${websiteCommandScript(command, 14, 'dark', null, backdrop)}})()`)
+  const run = (command = {type:'snapshot',showOriginal:false}, pathname = '/', backdrop = false, paint = null) => frame.contentWindow.eval(`(()=>{const location={origin:'https://chat.deepseek.com',pathname:${JSON.stringify(pathname)}};return ${websiteCommandScript(command, 14, 'dark', null, backdrop, paint)}})()`)
 
   setup(page())
   let state = run()
@@ -72,10 +73,37 @@ window.fixtureDone = (async () => {
   check('wallpaper reveals the host through the guest canvas', [doc.documentElement, doc.body, canvas.parentElement, canvas]
     .every(element => fill(element) === 'rgba(0, 0, 0, 0)'))
   check('wallpaper keeps the website composer surface', fill(doc.querySelector('textarea')) === 'rgb(255, 255, 255)')
+  const sample = document.createElement('div')
+  sample.style.cssText = 'background:rgba(23,42,67,.7);border:1px solid rgb(140,165,190);border-radius:18px;box-shadow:0 1px 4px black;backdrop-filter:blur(12px)'
+  document.body.append(sample)
+  const paint = readHostComposerPaint(sample)
+  sample.remove()
+  const geometry = []
+  const guestConsole = frame.contentWindow.console
+  const originalInfo = guestConsole.info
+  guestConsole.info = message => geometry.push(message)
+  run(snapshot, '/', true, paint)
+  await new Promise(resolve => frame.contentWindow.requestAnimationFrame(resolve))
+  guestConsole.info = originalInfo
+  check('guest reports the position of the visible composer',
+    geometry.some(message => parseComposerRect(message, 1024, 780) !== null))
+  const composer = doc.querySelector('._77cefa5')
+  const composerStyle = getComputedStyle(composer)
+  check('guest composer adopts host fill, radius, edge and shadow',
+    composerStyle.backgroundColor === paint.fill && composerStyle.borderRadius === paint.radius
+    && composerStyle.borderTopColor === paint.border && composerStyle.boxShadow === paint.shadow
+    && composerStyle.backdropFilter === 'none')
+  check('host paint retains the blur for the layer behind the guest', paint.filter === 'blur(12px)')
+  check('host accepts bounded composer geometry and rejects spill outside the guest',
+    parseComposerRect('dsh-chat-composer-rect:[20,40,100,35]', 120, 80)?.[2] === 100
+    && parseComposerRect('dsh-chat-composer-rect:[20,40,110,35]', 120, 80) === null)
+  check('guest editor stays transparent over the sampled composer fill', fill(doc.querySelector('textarea')) === 'rgba(0, 0, 0, 0)')
   run(snapshot)
+  check('turning off wallpaper restores the website composer paint', fill(composer) === 'rgb(255, 255, 255)')
   check('turning off wallpaper restores the website background', fill(canvas) === 'rgb(255, 255, 255)')
-  run(snapshot, '/', true)
-  run({type:'restore'}, '/', true)
+  run(snapshot, '/', true, paint)
+  run({type:'restore'}, '/', true, paint)
+  check('guest cleanup removes the composer paint', !doc.getElementById('dsh-chat-website-composer-paint'))
   check('guest cleanup restores the website background', fill(canvas) === 'rgb(255, 255, 255)')
   setup(page())
   run(snapshot, '/sign_in', true)

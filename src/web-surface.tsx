@@ -5,6 +5,7 @@ import type { DesktopBrowserBridge, DesktopBrowserReservation } from '@deepseek-
 import { DshChatStyles, useDshChat, type DshChatBridgeProps, type WebsiteNotice } from './ui.js'
 import { translate } from './i18n.js'
 import { hostBackdropSelector } from './styles.js'
+import { parseComposerRect, readHostComposerPaint } from './website-composer-paint.js'
 import { parseWindowDragGeometry, websiteWindowDragScript } from './window-drag.js'
 import { emptyNavigation, parseWebsiteNavigation, websiteCommandScript, type WebsiteCommand } from './website-navigation.js'
 import { parseWebsiteSession, websiteSessionCaptureScript, websiteSessionRestoreScript } from './website-session.js'
@@ -96,6 +97,8 @@ export function DshChatWebSurface({ bridge, nativeBrowser }: PropsRuntime<'shell
   const [requestedGeneration, setRequestedGeneration] = useState<number | null>(null)
   const [reservation, setReservation] = useState<ReservationState | null>(null)
   const [recoveryRevision, setRecoveryRevision] = useState(0)
+  const composerSample = useRef<HTMLDivElement>(null)
+  const composerBlur = useRef<HTMLDivElement>(null)
   const [presentationReady, setPresentationReady] = useState(false)
   const [externalSignIn, setExternalSignIn] = useState(false)
   const needsRecovery = useRef(false)
@@ -270,6 +273,7 @@ export function DshChatWebSurface({ bridge, nativeBrowser }: PropsRuntime<'shell
       documentRevision = bootstrap.begin()
       documentReady = false
       desktopChromeTries = 0
+      composerBlur.current?.removeAttribute('style')
       bootstrapTimedOut = false
       documentPresented = false
       setPresentationReady(false)
@@ -299,8 +303,14 @@ export function DshChatWebSurface({ bridge, nativeBrowser }: PropsRuntime<'shell
       // Read only the public host font token; keep live changes in DSH settings in sync.
       const value = getComputedStyle(document.body).getPropertyValue('--dsh-content-font-size')
       const size = Number.parseFloat(value)
+      const backdrop = document.documentElement.matches(hostBackdropSelector)
+      const paint = backdrop && composerSample.current ? readHostComposerPaint(composerSample.current) : null
+      if (paint && composerBlur.current) {
+        composerBlur.current.style.borderRadius = paint.radius
+        composerBlur.current.style.backdropFilter = paint.filter
+      }
       return executeScript(websiteCommandScript(command, Number.isFinite(size) ? size : 14, hostTheme(), bridge.getSnapshot().language,
-        document.documentElement.matches(hostBackdropSelector)))
+        backdrop, paint))
     }
     const active = () => {
       const snapshot=bridge.getSnapshot()
@@ -569,10 +579,21 @@ export function DshChatWebSurface({ bridge, nativeBrowser }: PropsRuntime<'shell
         report(false, '无法刷新当前网页，请点击「重试网页」。')
       }
     }
-    // The injected guest listener consumes the switching shortcut; its console
-    // marker is the only trusted signal over this channel.
+    // Guest console messages carry bounded composer geometry or shortcut actions.
     current.addEventListener('console-message', (event: Event, ...rest: unknown[]) => {
       const candidate = (event as Event & { readonly message?: unknown }).message ?? rest[1]
+      if (typeof candidate === 'string' && candidate.startsWith('dsh-chat-composer-rect:')) {
+        const layer = composerBlur.current
+        if (!layer || !active() || !approvedOrigin() || !documentReady) return
+        const bounds = current.getBoundingClientRect()
+        const rect = parseComposerRect(candidate, bounds.width, bounds.height)
+        if (!rect) { layer.style.removeProperty('width'); layer.style.removeProperty('height'); return }
+        const [left, top, width, height] = rect
+        Object.assign(layer.style, {
+          left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px`,
+        })
+        return
+      }
       const action = parseWebsiteShortcutMessage(candidate)
       if (!action) return
       const snapshot = bridge.getSnapshot()
@@ -742,7 +763,14 @@ export function DshChatWebSurface({ bridge, nativeBrowser }: PropsRuntime<'shell
   const guestUsable=presentationReady && !projectionError && state.websiteAuthenticationStatus!=='signed-out' && state.websiteAuthenticationStatus!=='signing-out' && !logoutError
   const websiteStatusMessage=state.webError || (logoutError ? state.websiteSessionError : projectionError)
     || (nativeBrowser===undefined ? '需要提供官方浏览器能力的 DSH 桌面版。' : state.websiteAuthenticationStatus==='signing-out' ? '正在清除登录记忆并退出官网。' : externalSignIn ? '请在登录页面完成登录，完成后会自动返回 DeepSeek。' : 'CHAT 使用独立的官网登录，登录后自动同步账号和官网对话。')
-  return createPortal(<section id="dsh-chat-website-surface" className="dsh-chat-web-surface" aria-label={t("DeepSeek 官网网页")} aria-hidden={!visible || rect?.inert} {...(rect?.inert ? { inert: '' } : {})} style={{
+  return createPortal(<>
+    <div className="dsh-chat-composer-underlay" aria-hidden="true" hidden={!visible || !guestUsable || externalSignIn} style={{
+      left: rect?.left ?? 0, top: (rect?.top ?? 0) + clearance, width: rect?.width ?? 0,
+      height: Math.max(0, (rect?.height ?? 0) - clearance), borderRadius,
+    }}>
+      <div ref={composerBlur} className="dsh-chat-composer-blur" />
+    </div>
+    <section id="dsh-chat-website-surface" className="dsh-chat-web-surface" aria-label={t("DeepSeek 官网网页")} aria-hidden={!visible || rect?.inert} {...(rect?.inert ? { inert: '' } : {})} style={{
     zIndex: inSettings ? 0 : 14,
     visibility: visible ? 'visible' : 'hidden',
     display: (inSettings || state.mode==='chat') && rect ? 'flex' : 'none',
@@ -756,6 +784,7 @@ export function DshChatWebSurface({ bridge, nativeBrowser }: PropsRuntime<'shell
     clipPath: borderRadius==='0px' ? undefined : `inset(0 round ${borderRadius})`,
   }}>
     <DshChatStyles />
+    {visible && <div ref={composerSample} className="dsh-chat-composer-sample" data-composer-card="" data-dsh-responsive-part="composer" aria-hidden="true" />}
     {state.websiteSessionStatus==='saved' && <span className="dsh-chat-sr-only" role="status" aria-label={t("CHAT 网页登录状态已保存")}>{t("CHAT 网页登录状态已保存")}</span>}
     {state.websiteSessionError && <p className="dsh-chat-session-error" role="alert">{t(state.websiteSessionError)}</p>}
     <div className="dsh-chat-web-content">
@@ -789,5 +818,5 @@ export function DshChatWebSurface({ bridge, nativeBrowser }: PropsRuntime<'shell
       </div>}
     </div>
     {visible && noticeText(state.websiteNotice, t) && <p className={`dsh-chat-web-toast${state.websiteNotice === 'link-unavailable' || state.websiteNotice === 'download-failed' || state.websiteNotice === 'download-too-large' ? ' dsh-chat-web-toast-error' : ''}`} role="status">{noticeText(state.websiteNotice, t)}</p>}
-  </section>, document.body)
+  </section></>, document.body)
 }

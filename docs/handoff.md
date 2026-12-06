@@ -2,6 +2,12 @@
 
 > 本文件只记录**当前**状态与最近一轮工作；历史候选细节见 [handoff-archive](handoff-archive.md)，按阶段的工作记录见 [worklog](worklog.md)，需求/架构/路线见 [requirements](requirements.md)、[architecture](architecture.md)、[roadmap](roadmap.md)。
 
+## 2026-12-06 CHAT 输入框跟随壁纸样式
+
+CHAT 在壁纸或视频背景启用时，从 DSH 输入框样式钩子读取底色、边线、圆角和阴影。无皮肤覆盖时使用 DSH 主题变量。磨砂层位于宿主 WebView 下方，跟随已识别的官网输入框位置。
+
+预编译分发检查和合成回归通过，包括官网布局 27 项、启动 79 项和标题栏 50 项。独立 Electron 窗口的像素检查确认了宿主磨砂层能通过透明 WebView 显示。实际 DSH 会话和当前壁纸皮肤的效果待验收。
+
 ## 2026-12-06 CHAT 背景跟随 DSH
 
 DSH 启用壁纸、视频背景或鲸鱼娘视频层时，CHAT 容器和已识别的官网聊天画布透出同一层宿主背景。关闭背景后恢复官网底色。输入框和登录页继续使用官网样式。

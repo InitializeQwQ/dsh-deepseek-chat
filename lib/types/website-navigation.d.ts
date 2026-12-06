@@ -1,4 +1,5 @@
 import type { ChatLanguage } from './website-settings.js';
+import { type ComposerPaint } from './website-composer-paint.js';
 /** Visible website navigation/account/settings only; no credentials, storage or request APIs. */
 export interface WebsiteConversation {
     readonly href: string;
@@ -63,6 +64,6 @@ export type WebsiteCommand = {
 export declare const emptyNavigation: () => WebsiteNavigation;
 /** This function is serialized into our isolated guest. Keep all helpers inside it. */
 export declare function adaptWebsiteNavigation(doc: Document, page: Pick<Location, 'origin' | 'pathname'>, command: WebsiteCommand): WebsiteNavigation;
-export declare function websiteCommandScript(command: WebsiteCommand, contentFontSize?: number, colorScheme?: 'light' | 'dark', language?: ChatLanguage | null, hostBackdrop?: boolean): string;
+export declare function websiteCommandScript(command: WebsiteCommand, contentFontSize?: number, colorScheme?: 'light' | 'dark', language?: ChatLanguage | null, hostBackdrop?: boolean, composerPaint?: ComposerPaint | null): string;
 /** Treat the guest response as untrusted; keep only bounded, origin-scoped list data. */
 export declare function parseWebsiteNavigation(value: unknown): WebsiteNavigation;
