@@ -18,6 +18,16 @@ window.fixtureDone = (async () => {
     html,body{margin:0;height:100%;font:14px Arial}.host{height:780px;box-sizing:border-box;padding-top:41px;display:flex}
     html,body,.host,main{background:white}textarea{background:white}._77cefa5{background:white;border:1px solid black;border-radius:4px}
     aside{position:relative;flex:none;width:261px;height:739px}main{flex:1;min-width:0}
+    .ds-virtual-list._2bd7b35{position:relative;height:100%;overflow:auto}
+    .ds-virtual-list-items._6f2c522{height:1500px}
+    ._871cbca{position:sticky;left:0;right:0;bottom:0;background:#161616;isolation:isolate;padding-inline:24px;box-sizing:content-box}
+    .d72636e2{position:absolute;z-index:-1;bottom:100%;inset-inline:0;height:24px;background:linear-gradient(transparent,#161616)}
+    .d72636e2::before,.d72636e2::after{content:"";background:#161616}
+    ._871cbca .aaff8b8f{max-width:800px;margin-inline:auto}
+    ._871cbca textarea{margin:8px 20px;max-width:calc(100% - 40px)}
+    .fixture-actions{text-align:right}
+    ._0fcaa63{text-align:center;background:#161616;color:#aaa}
+    article{height:100%;background:#efefef}
     .toolbar{position:absolute;top:25px;left:198px;display:flex;gap:2px;width:50px;height:16px}
     .iconbtn{width:16px;height:16px;flex:none;display:flex;align-items:center;justify-content:center}
     .iconbtn svg{width:16px;height:16px}
@@ -30,13 +40,21 @@ window.fixtureDone = (async () => {
     .nickname{flex:1;min-width:0;overflow:hidden;white-space:nowrap;font-size:13px}
     .more{width:16px;height:16px;flex:none}textarea{margin:150px 20px;width:500px;height:60px}
   </style>`
-  const page = ({toolbar = iconButton.repeat(3), newChat = true, profile = true} = {}) => `<!doctype html><html><head>${style}</head><body>
+  const composerMarkup = '<div class="_77cefa5"><textarea class="_27c9245" aria-label="Fictional composer"></textarea></div>'
+  const historyComposerMarkup = composerMarkup.replace('</textarea>', '</textarea><div class="fixture-actions"><button>Send</button></div>')
+  const historyFooterMarkup = `<div class="ds-virtual-list _2bd7b35" tabindex="0">
+    <div class="ds-virtual-list-items _6f2c522"><article>Fixture reply</article></div>
+    <div class="_871cbca">
+      <div class="d72636e2"></div><div class="aaff8b8f">${historyComposerMarkup}</div>
+      <div class="_0fcaa63">Fixture AI disclaimer</div>
+    </div></div>`
+  const page = ({toolbar = iconButton.repeat(3), newChat = true, profile = true, history = false} = {}) => `<!doctype html><html><head>${style}</head><body>
     <div class="host"><aside>
       <div class="toolbar">${toolbar}</div>
       ${newChat ? '<div class="new-chat" tabindex="0"><div class="ds-icon"><svg width="16" height="16"><path d="M2 2h12"/></svg></div><span>开启新对话</span></div>' : ''}
       <div class="history"><a href="/a/chat/s/abc-123">Fixture conversation</a></div>
       ${profile ? '<div class="profile" tabindex="0"><div class="avatar"></div><div class="nickname">Fixture new account</div><div class="ds-icon more"><svg width="16" height="16"><path d="M1 1L8 8"/></svg></div></div>' : ''}
-    </aside><main><div class="_77cefa5"><textarea class="_27c9245" aria-label="Fictional composer"></textarea></div></main></div>
+    </aside><main>${history ? historyFooterMarkup : composerMarkup}</main></div>
   </body></html>`
   const compactPage = `<!doctype html><html><head><style>
     html,body{margin:0;height:100%;font:14px Arial}
@@ -105,6 +123,95 @@ window.fixtureDone = (async () => {
   run({type:'restore'}, '/', true, paint)
   check('guest cleanup removes the composer paint', !doc.getElementById('dsh-chat-website-composer-paint'))
   check('guest cleanup restores the website background', fill(canvas) === 'rgb(255, 255, 255)')
+  setup(page({history: true}))
+  const historyPath = '/a/chat/s/abc-123'
+  const footer = doc.querySelector('._871cbca')
+  const fade = footer.querySelector('.d72636e2')
+  const disclaimer = footer.querySelector('._0fcaa63')
+  const originalGradient = getComputedStyle(fade).backgroundImage
+  run(snapshot, historyPath)
+  check('history footer paints the native dark fill and fade by default',
+    fill(footer) === 'rgb(22, 22, 22)' && originalGradient.startsWith('linear-gradient('))
+  const list = footer.parentElement
+  const reply = list.querySelector('article')
+  const editor = footer.querySelector('textarea')
+  const historyComposer = footer.querySelector('._77cefa5')
+  const waitFrame = () => new Promise(resolve => frame.contentWindow.requestAnimationFrame(resolve))
+  const replyPaintsAt = y => doc.elementsFromPoint(list.getBoundingClientRect().left + 10, y).includes(reply)
+  const composerTop = () => historyComposer.getBoundingClientRect().top
+  const transcriptSize = [list.clientHeight, list.scrollHeight]
+  check('fixture reproduces replies behind the editor before adaptation', replyPaintsAt(composerTop() + 5))
+  run(snapshot, historyPath, true, paint)
+  await waitFrame()
+  check('wallpaper reveals the bottom of an existing conversation',
+    fill(footer) === 'rgba(0, 0, 0, 0)' && getComputedStyle(fade).backgroundImage === 'none')
+  check('wallpaper clears both fade pseudo-elements',
+    ['::before', '::after'].every(pseudo => getComputedStyle(fade, pseudo).backgroundColor === 'rgba(0, 0, 0, 0)'))
+  check('wallpaper reveals the background behind the history disclaimer',
+    fill(disclaimer) === 'rgba(0, 0, 0, 0)' && getComputedStyle(disclaimer).color === 'rgb(170, 170, 170)')
+  check('history composer paint, reply surface and disclaimer are retained',
+    fill(footer.querySelector('._77cefa5')) === paint.fill && fill(doc.querySelector('article')) === 'rgb(239, 239, 239)'
+    && disclaimer.getBoundingClientRect().height > 0)
+  check('history replies are clipped at the transparent composer edge',
+    replyPaintsAt(composerTop() - 5) && !replyPaintsAt(composerTop() + 5))
+  const footerFits = () => {
+    const left = list.getBoundingClientRect().left + list.clientLeft
+    const right = left + list.clientWidth
+    const footerBounds = footer.getBoundingClientRect()
+    const composerBounds = historyComposer.getBoundingClientRect()
+    const sendBounds = footer.querySelector('button').getBoundingClientRect()
+    return footerBounds.left >= left - 1 && footerBounds.right <= right + 1
+      && composerBounds.right <= right + 1 && sendBounds.right <= frame.contentWindow.innerWidth
+      && Math.abs((composerBounds.left + composerBounds.right) / 2 - (left + right) / 2) <= 1
+  }
+  check('dock keeps the padded footer and send button within the transcript', footerFits())
+  const nativeScrollRange = transcriptSize[1] - transcriptSize[0]
+  check('native overflow ends at the composer and preserves the scroll range',
+    Math.abs(list.getBoundingClientRect().top + list.clientHeight - composerTop()) <= 1
+    && Math.abs(list.scrollHeight - list.clientHeight - nativeScrollRange) <= 1)
+  const blockScrollHandlers = event => event.stopImmediatePropagation()
+  frame.contentWindow.addEventListener('scroll', blockScrollHandlers, true)
+  for (const offset of [420, 15, 610, 70]) {
+    list.scrollTop = offset
+    check('history clipping is immediate without scroll handlers at ' + offset,
+      list.scrollTop === offset && !replyPaintsAt(composerTop() + 5))
+    await waitFrame()
+    check('history clipping survives scrolling to ' + offset,
+      list.scrollTop === offset && replyPaintsAt(composerTop() - 5) && !replyPaintsAt(composerTop() + 5))
+  }
+  frame.contentWindow.removeEventListener('scroll', blockScrollHandlers, true)
+  editor.focus({preventScroll:true})
+  const startScroll = list.scrollTop
+  for (const char of 'abc') {
+    editor.value += char
+    editor.setSelectionRange(editor.value.length, editor.value.length)
+    editor.dispatchEvent(new InputEvent('input', {data:char, inputType:'insertText', bubbles:true}))
+    await waitFrame()
+  }
+  check('typing leaves the transcript scroll position and editor focus intact',
+    doc.activeElement === editor && editor.value === 'abc' && list.scrollTop === startScroll)
+  const startTop = composerTop()
+  editor.style.height = '120px'
+  await waitFrame()
+  await waitFrame()
+  await waitFrame()
+  check('history clipping follows a multi-line composer upward',
+    composerTop() < startTop && replyPaintsAt(composerTop() - 5) && !replyPaintsAt(composerTop() + 5))
+  for (const width of [760, 1180, 1024]) {
+    frame.style.width = width + 'px'
+    await waitFrame()
+    await waitFrame()
+    check('dock remains centered and within the viewport after resize to ' + width, footerFits())
+  }
+  run(snapshot, historyPath)
+  check('turning off wallpaper restores the original scrollport and sticky footer',
+    getComputedStyle(footer).position === 'sticky' && list.clientHeight === transcriptSize[0]
+    && list.style.getPropertyValue('--dsh-chat-dock-height') === ''
+    && !list.parentElement.hasAttribute('data-dsh-chat-transcript-parent'))
+  check('turning off wallpaper restores the native history footer',
+    fill(footer) === 'rgb(22, 22, 22)' && fill(disclaimer) === 'rgb(22, 22, 22)'
+    && getComputedStyle(fade).backgroundImage === originalGradient)
+
   setup(page())
   run(snapshot, '/sign_in', true)
   check('sign-in keeps the original website background', fill(doc.body) === 'rgb(255, 255, 255)')
