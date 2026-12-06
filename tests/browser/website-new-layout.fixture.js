@@ -1,5 +1,5 @@
 import { parseComposerRect, readHostComposerPaint } from '../../src/website-composer-paint.ts'
-import { chatStyles } from '../../src/styles.ts'
+import { chatStyles, hostBackdropSelector } from '../../src/styles.ts'
 import { websiteCommandScript } from '../../src/website-navigation.ts'
 
 // Redacted public DOM from the redesigned DeepSeek chat page (#29): the
@@ -126,6 +126,29 @@ window.fixtureDone = (async () => {
   check('host surface reveals the skin video layer', fill(hostSurface) === 'rgba(0, 0, 0, 0)')
   videoLayer.remove()
   check('host surface restores the default fill', fill(hostSurface) === 'rgb(255, 255, 255)')
+  const bloom = document.body
+  bloom.setAttribute('data-bloom-variant', 'mist')
+  bloom.setAttribute('data-bloom-ambience-light', 'stream')
+  bloom.setAttribute('data-bloom-ambience-dark', 'off')
+  const checkBackdrop = (name, enabled) => {
+    const backgroundColor = enabled ? 'rgba(0, 0, 0, 0)' : 'rgb(255, 255, 255)'
+    check(name, document.documentElement.matches(hostBackdropSelector) === enabled && fill(hostSurface) === backgroundColor)
+  }
+  checkBackdrop('Bloom light ambience reveals the host background', true)
+  bloom.setAttribute('data-ds-dark-theme', '')
+  checkBackdrop('Bloom dark ambience off uses the default fill', false)
+  bloom.setAttribute('data-bloom-ambience-dark', 'corner')
+  checkBackdrop('Bloom dark ambience reveals the host background', true)
+  bloom.removeAttribute('data-ds-dark-theme')
+  bloom.setAttribute('data-bloom-ambience-light', 'off')
+  checkBackdrop('Bloom light ambience off uses the default fill', false)
+  document.documentElement.setAttribute('data-dsh-backdrop-active', '')
+  checkBackdrop('the shared backdrop works with Bloom ambience off', true)
+  document.documentElement.removeAttribute('data-dsh-backdrop-active')
+  bloom.removeAttribute('data-bloom-variant')
+  bloom.removeAttribute('data-bloom-ambience-light')
+  bloom.removeAttribute('data-bloom-ambience-dark')
+  checkBackdrop('removing Bloom restores the default fill', false)
   hostSurface.remove()
   hostStyle.remove()
 

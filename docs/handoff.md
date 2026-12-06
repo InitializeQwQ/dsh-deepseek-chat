@@ -2,6 +2,12 @@
 
 > 本文件只记录**当前**状态与最近一轮工作；历史候选细节见 [handoff-archive](handoff-archive.md)，按阶段的工作记录见 [worklog](worklog.md)，需求/架构/路线见 [requirements](requirements.md)、[architecture](architecture.md)、[roadmap](roadmap.md)。
 
+## 2026-12-06 CHAT 兼容 Bloom 氛围背景
+
+CHAT 跟随 Bloom 当前明暗模式的氛围开关，并沿用现有宿主背景透明逻辑。其他皮肤可以使用 DSH 的窗口级背景标记复用该逻辑。
+
+官网布局回归 33 项、启动回归 79 项和预编译分发检查通过。实际 DSH 窗口中的 Bloom 背景效果待验收。
+
 ## 2026-12-06 CHAT 输入框跟随壁纸样式
 
 CHAT 在壁纸或视频背景启用时，从 DSH 输入框样式钩子读取底色、边线、圆角和阴影。无皮肤覆盖时使用 DSH 主题变量。磨砂层位于宿主 WebView 下方，跟随已识别的官网输入框位置。

@@ -1,4 +1,4 @@
-export declare const hostBackdropSelector = "html:is([data-we-wallpaper],[data-dsh-backdrop-active],:has(body > [data-dsh-skin-layer=\"background\"]))";
+export declare const hostBackdropSelector: string;
 /** Own UI plus the user's narrowly approved, reversible rc.2 sidebar markers. */
 export declare const chatStyles: string;
 export declare function acquireChatStyles(doc: Document): () => void;

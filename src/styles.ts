@@ -1,5 +1,12 @@
-// The wallpaper loader and video skins paint behind the entire DSH window.
-export const hostBackdropSelector = 'html:is([data-we-wallpaper],[data-dsh-backdrop-active],:has(body > [data-dsh-skin-layer="background"]))'
+// Match window-level backdrops. New providers can use the shared backdrop marker.
+export const hostBackdropSelector = [
+  'html[data-dsh-backdrop-active]',
+  'html[data-we-wallpaper]',
+  'html:has(body > [data-dsh-skin-layer="background"])',
+  'html:has(> body[data-bloom-variant]:not([data-ds-dark-theme], [data-bloom-ambience-light="off"]))',
+  'html:has(> body[data-bloom-variant][data-ds-dark-theme]:not([data-bloom-ambience-dark="off"]))',
+].join(', ')
+const hostBackdrop = `:is(${hostBackdropSelector})`
 
 /** Own UI plus the user's narrowly approved, reversible rc.2 sidebar markers. */
 export const chatStyles = String.raw`
@@ -165,11 +172,11 @@ html[data-dsh-chat-mode="chat"] [data-sidebar-scrollport]{grid-template-rows:0 0
 .dsh-chat-main-anchor{height:100%;min-width:0;width:100%;position:relative;background:var(--dsw-alias-bg-base,#fff)}
 .dsh-chat-web-surface{position:fixed;z-index:20;pointer-events:auto;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base,#fff);border-radius:0;overflow:hidden}
 .dsh-chat-web-content{position:relative;flex:1;min-height:0;display:flex}.dsh-chat-webview{display:flex;width:100%;height:100%;flex:1;border:0}
-${hostBackdropSelector} :is(.dsh-chat-main-anchor,.dsh-chat-web-surface){background:transparent}
-${hostBackdropSelector} .dsh-chat-webview:not([data-dsh-chat-external-sign-in]){color-scheme:normal}
+${hostBackdrop} :is(.dsh-chat-main-anchor,.dsh-chat-web-surface){background:transparent}
+${hostBackdrop} .dsh-chat-webview:not([data-dsh-chat-external-sign-in]){color-scheme:normal}
 /* Blur the host wallpaper underneath the transparent guest compositor. */
 .dsh-chat-composer-underlay{display:none;position:fixed;z-index:14;pointer-events:none;overflow:hidden}
-${hostBackdropSelector} .dsh-chat-composer-underlay:not([hidden]){display:block}
+${hostBackdrop} .dsh-chat-composer-underlay:not([hidden]){display:block}
 .dsh-chat-composer-blur{position:absolute}
 /* Sample the skin's public composer hook even when HARNESS is unmounted. */
 .dsh-chat-composer-sample{position:absolute!important;width:0!important;height:0!important;visibility:hidden!important;pointer-events:none!important}
