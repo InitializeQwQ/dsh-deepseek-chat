@@ -549,6 +549,7 @@ export function adaptWebsiteNavigation(doc: Document, page: Pick<Location, 'orig
     // The scroll navigation mounts its decorative plate beside the tick list.
     const messageRailPlate = `${backdrop} [data-dsh-chat-content] ._189b4a0 > ._6ffc3c9`
     const thinkingTitle = `${backdrop} [data-dsh-chat-content] ._74c0879 > ._245c867:has(> ._5ab5d64)`
+    const sourceSummary = `${backdrop} [data-dsh-chat-content] .f93f59e4:has(> ._669a677)`
     const styleText=`${backdrop}{color-scheme:normal!important}
         ${backdrop},${backdrop} body,${backdrop} body *:has([data-dsh-chat-layout]),
         ${backdrop} :is([data-dsh-chat-layout],[data-dsh-chat-content],[data-dsh-chat-header-row]){background:transparent!important}
@@ -559,6 +560,7 @@ export function adaptWebsiteNavigation(doc: Document, page: Pick<Location, 'orig
         }
         ${thinkingTitle},${thinkingTitle}::before,${thinkingTitle}::after,
         ${thinkingTitle} > :is(._5ab5d64, .c99b79f8){background:transparent!important}
+        ${sourceSummary}:not(:hover){background:transparent!important}
         [data-dsh-chat-action-menu]{visibility:hidden!important;pointer-events:none!important}
         [${marker}],[data-dsh-chat-web-chrome]{display:none!important}
         [data-dsh-chat-layout]{grid-template-columns:minmax(0,1fr)!important}

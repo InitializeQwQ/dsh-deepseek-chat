@@ -28,6 +28,8 @@ window.fixtureDone = (async () => {
     .fixture-actions{text-align:right}
     ._0fcaa63{text-align:center;background:#161616;color:#aaa}
     article{height:100%;background:#efefef}
+    .f93f59e4{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;background:#161616;border:1px solid #444;border-radius:999px;color:#eee}
+    .f93f59e4:hover{background:#222}
     ._245c867,._5ab5d64,.c99b79f8{background:#161616}
     ._245c867{color:#ccc}
     .ds-think-content{background:#ddd}
@@ -58,6 +60,7 @@ window.fixtureDone = (async () => {
         <div class="ds-think-content" hidden>Fixture thinking detail</div>
       </div>
       Fixture reply
+      <button class="f93f59e4"><span class="_287b564" aria-hidden="true">◉</span><span class="_669a677">25 web pages</span></button>
     </article></div>
     <div class="_871cbca">
       <div class="d72636e2"></div><div class="aaff8b8f">${historyComposerMarkup}</div>
@@ -188,6 +191,16 @@ window.fixtureDone = (async () => {
     && fill(thinkingDetail) === 'rgb(221, 221, 221)')
   thinkingTitle.click()
   check('thinking title still closes the detail', thinkingDetail.hidden)
+  const sources = doc.querySelector('.f93f59e4')
+  const sourceStyle = getComputedStyle(sources)
+  check('source summary has transparent fill and retains its rounded outline',
+    fill(sources) === 'rgba(0, 0, 0, 0)' && sourceStyle.borderTopColor === 'rgb(68, 68, 68)'
+    && sourceStyle.borderTopWidth === '1px' && sourceStyle.borderRadius === '999px')
+  let sourceClicks = 0
+  sources.addEventListener('click', () => sourceClicks++)
+  const sourceBounds = sources.getBoundingClientRect()
+  doc.elementFromPoint(sourceBounds.left + sourceBounds.width / 2, sourceBounds.top + sourceBounds.height / 2)?.click()
+  check('source summary remains clickable with a transparent fill', sourceClicks === 1)
   check('wallpaper reveals the bottom of an existing conversation',
     fill(footer) === 'rgba(0, 0, 0, 0)' && getComputedStyle(fade).backgroundImage === 'none')
   check('wallpaper clears both fade pseudo-elements',
@@ -257,6 +270,7 @@ window.fixtureDone = (async () => {
     fill(railPlate) === 'rgb(22, 22, 22)' && getComputedStyle(railPlate).backdropFilter === 'blur(8px)')
   check('turning off wallpaper restores the native thinking title background',
     [thinkingTitle, ...thinkingTitle.children].every(node => fill(node) === 'rgb(22, 22, 22)'))
+  check('turning off wallpaper restores the source summary fill', fill(sources) === 'rgb(22, 22, 22)')
   check('turning off wallpaper restores the native history footer',
     fill(footer) === 'rgb(22, 22, 22)' && fill(disclaimer) === 'rgb(22, 22, 22)'
     && getComputedStyle(fade).backgroundImage === originalGradient)
