@@ -127,6 +127,7 @@ export function DshChatWebSurface({ bridge, nativeBrowser }: PropsRuntime<'shell
     injectShortcut.current?.()
   }, [state.switchPreferences?.shortcutEnabled, state.switchPreferences?.shortcutChat, state.switchPreferences?.shortcutHarness])
   const guest = useRef<WebsiteWebview | null>(null)
+  const hostFocusTarget = useRef<HTMLDivElement>(null)
   const guestEvents = useRef<AbortController | null>(null)
   const reloadGuest = useRef<(() => void) | null>(null)
   const lastReload = useRef(state.websiteReloadRevision)
@@ -599,8 +600,13 @@ export function DshChatWebSurface({ bridge, nativeBrowser }: PropsRuntime<'shell
       const snapshot = bridge.getSnapshot()
       if (snapshot.mode !== 'chat' || !snapshot.modeEnabled || snapshot.settingsOpen) return
       if (action === 'new') { bridge.commandWebsite({ type: 'new' }); return }
-      if (action === 'toggle') bridge.selectMode(snapshot.mode === 'chat' ? 'harness' : 'chat')
-      else bridge.selectMode(action)
+      const target = action === 'toggle' ? 'harness' : action
+      // Give the host keyboard focus before hiding or releasing the guest.
+      // A restored plugin panel may have no editor to claim focus afterwards.
+      if (target === 'harness' && document.activeElement === current) {
+        hostFocusTarget.current?.focus({ preventScroll: true })
+      }
+      bridge.selectMode(target)
     }, { signal: events.signal })
     const shortcutConfig = () => {
       const preferences = bridge.getSnapshot().switchPreferences ?? DEFAULT_SWITCH_PREFERENCES
@@ -764,6 +770,7 @@ export function DshChatWebSurface({ bridge, nativeBrowser }: PropsRuntime<'shell
   const websiteStatusMessage=state.webError || (logoutError ? state.websiteSessionError : projectionError)
     || (nativeBrowser===undefined ? '需要提供官方浏览器能力的 DSH 桌面版。' : state.websiteAuthenticationStatus==='signing-out' ? '正在清除登录记忆并退出官网。' : externalSignIn ? '请在登录页面完成登录，完成后会自动返回 DeepSeek。' : 'CHAT 使用独立的官网登录，登录后自动同步账号和官网对话。')
   return createPortal(<>
+    <div ref={hostFocusTarget} className="dsh-chat-sr-only" tabIndex={-1} />
     <div className="dsh-chat-composer-underlay" aria-hidden="true" hidden={!visible || !guestUsable || externalSignIn} style={{
       left: rect?.left ?? 0, top: (rect?.top ?? 0) + clearance, width: rect?.width ?? 0,
       height: Math.max(0, (rect?.height ?? 0) - clearance), borderRadius,

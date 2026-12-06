@@ -136,6 +136,9 @@ window.fixtureDone = (async () => {
   const plainN = new KeyboardEvent('keydown', { key: 'n', code: 'KeyN', bubbles: true, cancelable: true })
   window.dispatchEvent(plainN)
   console.log = originalLog
+  // This stand-in ran the guest script in the host window to test interception.
+  window.removeEventListener('keydown', window.__dshChatShortcut.handler, true)
+  delete window.__dshChatShortcut
   const sent = logged.filter(line => line.startsWith('dsh-chat-shortcut:'))
   check('the injected guest interceptor consumes the shortcut before the page', pageTab.defaultPrevented && sent.filter(line => line.endsWith(':toggle')).length === 1)
   check('IME composition keys stay with the page', !composingTab.defaultPrevented && sent.filter(line => line.endsWith(':toggle')).length === 1)
@@ -143,9 +146,22 @@ window.fixtureDone = (async () => {
     newSessionKey.defaultPrevented && sent.includes('dsh-chat-shortcut:new') && !plainN.defaultPrevented)
   const consoleEvent = new Event('console-message')
   Object.defineProperty(consoleEvent, 'message', { value: 'dsh-chat-shortcut:toggle' })
+  first.tabIndex = -1 // The browser stand-in lacks Electron's focusable guest surface.
+  first.focus()
+  check('the guest owns keyboard focus before the mode switch', document.activeElement === first)
   guest().dispatchEvent(consoleEvent)
   await until(() => state.mode === 'harness')
   check('the host routes the guest shortcut marker to the mode switch', state.mode === 'harness')
+  const hostFocus = document.activeElement
+  check('leaving a focused guest gives the host a focus target outside the hidden surface',
+    hostFocus !== document.body && hostFocus !== first && !surface().contains(hostFocus))
+  // Harness restores a plugin panel with no editor. The next Tab travels from
+  // the host focus target through the window capture path without a click.
+  const hostTab = new KeyboardEvent('keydown', {key:'Tab', bubbles:true, cancelable:true})
+  let receivedTab = false
+  window.addEventListener('keydown', event => { receivedTab = event === hostTab }, {capture:true, once:true})
+  hostFocus.dispatchEvent(hostTab)
+  check('the next Tab reaches the host capture path without clicking a plugin panel', receivedTab)
   patch({ mode: 'chat' }); await settle()
   const beforeNew = commands.length
   const newEvent = new Event('console-message')

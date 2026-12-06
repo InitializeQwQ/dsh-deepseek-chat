@@ -2,6 +2,12 @@
 
 > 本文件只记录**当前**状态与最近一轮工作；历史候选细节见 [handoff-archive](handoff-archive.md)，按阶段的工作记录见 [worklog](worklog.md)，需求/架构/路线见 [requirements](requirements.md)、[architecture](architecture.md)、[roadmap](roadmap.md)。
 
+## 2026-12-06 Tab 切到插件页后的焦点交接
+
+CHAT 网页收到切回 HARNESS 的快捷键时，如果焦点仍在 WebView，先将键盘焦点交回 DSH 窗口，再恢复原面板。恢复的插件页即使没有输入框，下一次 Tab 也能继续切换。
+
+启动回归 82 项、快捷键、快捷键录制、WebView 生命周期和预编译分发检查通过。隔离 Electron 窗口验证了用两次 Tab 在 WebView 和无输入框面板之间切换。实际 DSH 窗口待验收。
+
 ## 2026-12-06 CHAT 网页来源按钮透出宿主背景
 
 启用宿主背景时，回答末尾的网页来源按钮平时使用透明底色，鼠标悬停时沿用官网的颜色反馈。描边、图标、文字和点击行为沿用官网。

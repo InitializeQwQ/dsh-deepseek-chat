@@ -33,7 +33,7 @@
     "src/styles.ts": "542a62fad5e46b4fab47ee4b113379a7c03020aee411a5569ab1a30d7c1ff0f7",
     "src/surface-clip.ts": "8a8cd5bb5de919390c6f167a64906b37a8bdad33edb8a47fc77aca52070ca7f5",
     "src/ui.tsx": "ff3630e2892c901cd8969151cf3b287aafd1f443fa9d8b31a20a5218a7a2c78b",
-    "src/web-surface.tsx": "49c6f6c0839b5236897bf462693e2152c3f3ed2c7a1c704fd22005623d24085f",
+    "src/web-surface.tsx": "d3a2ccfcd8f7ac72dd7c7edaf5aaf54d3531e131b750bd0f01c8096ced154562",
     "src/website-bootstrap.ts": "acb11b61f88485e60550f07a332755c13469db5f7868e8d01f46641740b77f18",
     "src/website-composer-focus.ts": "f3e95d19d91ff61ae28273751df832ec570d47763430eb685f35989ffbe45c94",
     "src/website-composer-paint.ts": "7b8bba9e41f1c40118acce9de19006e6c719bfcb7c1687344bba02f1eb15829d",
@@ -56,7 +56,7 @@
     "tsconfig.json": "1ad0b3b39537564a180dc7f4084ceb3098b567f509320c77d71bc37aaf4f1879"
   },
   "artifacts": {
-    "lib/client.js": "69fb98f9dc63889baa2911950d0e3ec5d2ddb02228abc96011b94c0219bfd3da",
+    "lib/client.js": "1b986b810b3e451f10c43713eeba04eda46558ea4dd1b2ee1a278c42e28aed43",
     "lib/index.js": "0644e55eae8513ffa9410fc9c62d6441eaae828a79b812e498b38428c6975b7a",
     "lib/types/authorization.d.ts": "130649eed3635e75c3f50c13de93c52440a27f1b88136ab2297552570c013d49",
     "lib/types/client.d.ts": "a79702d5d86c75e81f1e954b3e9f4a562a6b3082d68d798d6a1b37bd41b908a7",
