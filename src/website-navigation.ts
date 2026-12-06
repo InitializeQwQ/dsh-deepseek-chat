@@ -65,6 +65,7 @@ export function adaptWebsiteNavigation(doc: Document, page: Pick<Location, 'orig
   const compactToggleMarker = 'data-dsh-chat-compact-toggle'
   const conversationError = '该对话不在当前官网列表，请刷新列表。'
   const styleId = 'dsh-chat-website-navigation-style'
+  const backdropMarker = 'data-dsh-chat-host-backdrop'
   const preparingStyleId = 'dsh-chat-website-preparing-style'
   const owned = [marker, presentedMarker, missingSidebarMarker, fallbackMarker, fallbackErrorMarker, profileMarker, profileProofMarker, profileAvatarMarker, missingProfileMarker, navigationWidthMarker, expandingMarker, compactToggleMarker, 'data-dsh-chat-native-collapse-attempt', 'data-dsh-chat-action-menu', 'data-dsh-chat-conversation-error', 'data-dsh-chat-layout', 'data-dsh-chat-content', 'data-dsh-chat-web-chrome', 'data-dsh-chat-settings-dialog', 'data-dsh-chat-settings-host', 'data-dsh-chat-settings-tabs', 'data-dsh-chat-settings-pane', 'data-dsh-chat-settings-layout', 'data-dsh-chat-settings-chrome', 'data-dsh-chat-settings-appearance', 'data-dsh-chat-header-row', 'data-dsh-chat-header-title', 'data-dsh-chat-header-share', 'data-dsh-chat-header-title-host', 'data-dsh-chat-header-editor', 'data-dsh-chat-header-native-depth', 'data-dsh-chat-header-share-metrics', 'data-dsh-chat-header-empty', 'data-dsh-chat-header-absent', 'data-dsh-chat-desktop-chrome-tried', 'data-dsh-chat-header-motion-until', 'data-dsh-chat-header-motion-complete']
   const empty = (status: WebsiteNavigation['status']): WebsiteNavigation => ({ status, viewportWidth: doc.defaultView?.innerWidth, ...(status === 'sign-in' ? { authenticated: false } : {}), conversations: [], selectedHref: null, canCreate: false, error: null })
@@ -76,6 +77,7 @@ export function adaptWebsiteNavigation(doc: Document, page: Pick<Location, 'orig
   const restore = (preserveConfirmedSettings = false, preserveCompactAttempt = false) => {
     clearSettings(preserveConfirmedSettings)
     if (!preserveConfirmedSettings) {doc.documentElement.removeAttribute('data-dsh-chat-host-theme');doc.documentElement.removeAttribute('data-dsh-chat-host-language')}
+    doc.documentElement.removeAttribute(backdropMarker)
     doc.getElementById(styleId)?.remove()
     doc.getElementById('dsh-chat-header-style')?.remove()
     doc.getElementById('dsh-chat-website-typography')?.remove()
@@ -100,6 +102,7 @@ export function adaptWebsiteNavigation(doc: Document, page: Pick<Location, 'orig
   }
   const signInNavigation = (): WebsiteNavigation => {
     clearSettings()
+    doc.documentElement.removeAttribute(backdropMarker)
     for (const attribute of [profileMarker, profileProofMarker, profileAvatarMarker]) {
       doc.querySelectorAll(`[${attribute}]`).forEach(node => node.removeAttribute(attribute))
     }
@@ -537,7 +540,13 @@ export function adaptWebsiteNavigation(doc: Document, page: Pick<Location, 'orig
     // not reveal its sidebar while the content still fills the entire layout.
     // That conflicting geometry prevents subsequent probes from advancing the
     // settings request, including its deadline, and leaves refresh waiting.
-    const styleText=`[data-dsh-chat-action-menu]{visibility:hidden!important;pointer-events:none!important}
+    // Clear only the verified chat canvas, leaving the composer, message
+    // surfaces, menus and sign-in page styled by the website.
+    const backdrop = `html[${backdropMarker}]:has([data-dsh-chat-content]):not([data-dsh-chat-settings-view],[data-dsh-chat-preparing])`
+    const styleText=`${backdrop}{color-scheme:normal!important}
+        ${backdrop},${backdrop} body,${backdrop} body *:has([data-dsh-chat-layout]),
+        ${backdrop} :is([data-dsh-chat-layout],[data-dsh-chat-content],[data-dsh-chat-header-row]){background:transparent!important}
+        [data-dsh-chat-action-menu]{visibility:hidden!important;pointer-events:none!important}
         [${marker}],[data-dsh-chat-web-chrome]{display:none!important}
         [data-dsh-chat-layout]{grid-template-columns:minmax(0,1fr)!important}
         [data-dsh-chat-content]{margin-left:0!important;min-width:0!important;width:100%!important;max-width:none!important;flex:1 1 0%!important}`
@@ -575,7 +584,7 @@ export function adaptWebsiteNavigation(doc: Document, page: Pick<Location, 'orig
   return { status: ready ? 'ready' : 'loading', viewportWidth, desktopReady, needsDesktopChrome, ...(authenticated === undefined ? {} : { authenticated }), conversations, selectedHref: safeHref(page.pathname), canCreate: newChat !== null, error: doc.documentElement.getAttribute('data-dsh-chat-conversation-error'), accountName, settings }
 }
 
-export function websiteCommandScript(command: WebsiteCommand, contentFontSize = 14, colorScheme: 'light' | 'dark' = 'dark', language: ChatLanguage | null = null): string {
+export function websiteCommandScript(command: WebsiteCommand, contentFontSize = 14, colorScheme: 'light' | 'dark' = 'dark', language: ChatLanguage | null = null, hostBackdrop = false): string {
   const shareCopy = `(${configureWebsiteShareCopy.toString()})(document,${command.type !== 'restore' && !(command.type === 'snapshot' && command.showOriginal)});`
   const typography = `(${applyWebsiteTypography.toString()})(document,${command.type === 'restore' || (command.type === 'snapshot' && command.showOriginal) ? 'null' : JSON.stringify(Number.isFinite(contentFontSize) ? contentFontSize : 14)});`
   const theme = command.type === 'restore' || (command.type === 'snapshot' && command.showOriginal)
@@ -584,9 +593,10 @@ export function websiteCommandScript(command: WebsiteCommand, contentFontSize = 
   const locale = command.type === 'restore' || (command.type === 'snapshot' && command.showOriginal) || (language !== 'en' && language !== 'zh-CN')
     ? "document.documentElement.removeAttribute('data-dsh-chat-host-language');"
     : `document.documentElement.setAttribute('data-dsh-chat-host-language',${JSON.stringify(language)});`
+  const backdrop = `if(location.origin==='https://chat.deepseek.com') document.documentElement.toggleAttribute('data-dsh-chat-host-backdrop',${hostBackdrop && command.type !== 'restore' && !(command.type === 'snapshot' && command.showOriginal)});`
   if (command.type==='refresh') throw new Error('Website refresh must be handled by the guest owner')
-  if (command.type === 'conversation-action') return `(async () => { ${shareCopy} ${typography} ${theme} ${locale} const collapseWebsiteSidebar = ${collapseWebsiteSidebar.toString()}; const adaptWebsiteSettings = ${adaptWebsiteSettings.toString()}; const adaptWebsiteHeader = ${adaptWebsiteHeader.toString()}; const dismissWebsiteEnvironmentNotice = ${dismissWebsiteEnvironmentNotice.toString()}; const adapt = ${adaptWebsiteNavigation.toString()}; const command = ${JSON.stringify(command)}; const before = adapt(document,location,{type:'snapshot',showOriginal:false}); if (before.authenticated !== true || !before.conversations.some(item=>item.href===command.href)) return before; const error = await (${performWebsiteConversationAction.toString()})(document,command); if(error) document.documentElement.setAttribute('data-dsh-chat-conversation-error',error); else document.documentElement.removeAttribute('data-dsh-chat-conversation-error'); return adapt(document,location,{type:'snapshot',showOriginal:false}); })()`
-  return `(() => { ${shareCopy} ${typography} ${theme} ${locale} const collapseWebsiteSidebar = ${collapseWebsiteSidebar.toString()}; const adaptWebsiteSettings = ${adaptWebsiteSettings.toString()}; const adaptWebsiteHeader = ${adaptWebsiteHeader.toString()}; const dismissWebsiteEnvironmentNotice = ${dismissWebsiteEnvironmentNotice.toString()}; return (${adaptWebsiteNavigation.toString()})(document,location,${JSON.stringify(command)}); })()`
+  if (command.type === 'conversation-action') return `(async () => { ${shareCopy} ${typography} ${theme} ${locale} ${backdrop} const collapseWebsiteSidebar = ${collapseWebsiteSidebar.toString()}; const adaptWebsiteSettings = ${adaptWebsiteSettings.toString()}; const adaptWebsiteHeader = ${adaptWebsiteHeader.toString()}; const dismissWebsiteEnvironmentNotice = ${dismissWebsiteEnvironmentNotice.toString()}; const adapt = ${adaptWebsiteNavigation.toString()}; const command = ${JSON.stringify(command)}; const before = adapt(document,location,{type:'snapshot',showOriginal:false}); if (before.authenticated !== true || !before.conversations.some(item=>item.href===command.href)) return before; const error = await (${performWebsiteConversationAction.toString()})(document,command); if(error) document.documentElement.setAttribute('data-dsh-chat-conversation-error',error); else document.documentElement.removeAttribute('data-dsh-chat-conversation-error'); return adapt(document,location,{type:'snapshot',showOriginal:false}); })()`
+  return `(() => { ${shareCopy} ${typography} ${theme} ${locale} ${backdrop} const collapseWebsiteSidebar = ${collapseWebsiteSidebar.toString()}; const adaptWebsiteSettings = ${adaptWebsiteSettings.toString()}; const adaptWebsiteHeader = ${adaptWebsiteHeader.toString()}; const dismissWebsiteEnvironmentNotice = ${dismissWebsiteEnvironmentNotice.toString()}; return (${adaptWebsiteNavigation.toString()})(document,location,${JSON.stringify(command)}); })()`
 }
 
 /** Treat the guest response as untrusted; keep only bounded, origin-scoped list data. */

@@ -1,3 +1,4 @@
+import { chatStyles } from '../../src/styles.ts'
 import { websiteCommandScript } from '../../src/website-navigation.ts'
 
 // Redacted public DOM from the redesigned DeepSeek chat page (#29): the
@@ -14,6 +15,7 @@ window.fixtureDone = (async () => {
   const iconButton = '<div class="iconbtn" role="button" tabindex="0"><svg width="16" height="16"><path d="M1 1h14"/></svg></div>'
   const style = `<style>
     html,body{margin:0;height:100%;font:14px Arial}.host{height:780px;box-sizing:border-box;padding-top:41px;display:flex}
+    html,body,.host,main{background:white}textarea{background:white}
     aside{position:relative;flex:none;width:261px;height:739px}main{flex:1;min-width:0}
     .toolbar{position:absolute;top:25px;left:198px;display:flex;gap:2px;width:50px;height:16px}
     .iconbtn{width:16px;height:16px;flex:none;display:flex;align-items:center;justify-content:center}
@@ -51,7 +53,7 @@ window.fixtureDone = (async () => {
     doc.documentElement.setAttribute('data-dsh-chat-settings-theme-target', 'dark')
     doc.documentElement.setAttribute('data-dsh-chat-native-collapse-attempt', 'true')
   }
-  const run = (command = {type:'snapshot',showOriginal:false}, pathname = '/') => frame.contentWindow.eval(`(()=>{const location={origin:'https://chat.deepseek.com',pathname:${JSON.stringify(pathname)}};return ${websiteCommandScript(command)}})()`)
+  const run = (command = {type:'snapshot',showOriginal:false}, pathname = '/', backdrop = false) => frame.contentWindow.eval(`(()=>{const location={origin:'https://chat.deepseek.com',pathname:${JSON.stringify(pathname)}};return ${websiteCommandScript(command, 14, 'dark', null, backdrop)}})()`)
 
   setup(page())
   let state = run()
@@ -61,6 +63,43 @@ window.fixtureDone = (async () => {
   const aside = doc.querySelector('aside')
   check('recognized new-layout sidebar is taken over by the host layout', getComputedStyle(aside).display === 'none')
   check('new-layout toolbar buttons stay anonymous but three-in-a-row', doc.querySelectorAll('.toolbar [role="button"]').length === 3)
+
+  const snapshot = {type:'snapshot',showOriginal:false}
+  const fill = element => getComputedStyle(element).backgroundColor
+  const canvas = doc.querySelector('main')
+  check('ordinary mode retains the website background', fill(canvas) === 'rgb(255, 255, 255)')
+  run(snapshot, '/', true)
+  check('wallpaper reveals the host through the guest canvas', [doc.documentElement, doc.body, canvas.parentElement, canvas]
+    .every(element => fill(element) === 'rgba(0, 0, 0, 0)'))
+  check('wallpaper keeps the website composer surface', fill(doc.querySelector('textarea')) === 'rgb(255, 255, 255)')
+  run(snapshot)
+  check('turning off wallpaper restores the website background', fill(canvas) === 'rgb(255, 255, 255)')
+  run(snapshot, '/', true)
+  run({type:'restore'}, '/', true)
+  check('guest cleanup restores the website background', fill(canvas) === 'rgb(255, 255, 255)')
+  setup(page())
+  run(snapshot, '/sign_in', true)
+  check('sign-in keeps the original website background', fill(doc.body) === 'rgb(255, 255, 255)')
+
+  const hostStyle = document.createElement('style')
+  hostStyle.textContent = chatStyles
+  document.head.append(hostStyle)
+  const hostSurface = document.createElement('div')
+  hostSurface.className = 'dsh-chat-web-surface'
+  document.body.append(hostSurface)
+  for (const hook of ['data-we-wallpaper', 'data-dsh-backdrop-active']) {
+    document.documentElement.setAttribute(hook, '')
+    check(`host surface reveals the active ${hook} background`, fill(hostSurface) === 'rgba(0, 0, 0, 0)')
+    document.documentElement.removeAttribute(hook)
+  }
+  const videoLayer = document.createElement('div')
+  videoLayer.setAttribute('data-dsh-skin-layer', 'background')
+  document.body.append(videoLayer)
+  check('host surface reveals the skin video layer', fill(hostSurface) === 'rgba(0, 0, 0, 0)')
+  videoLayer.remove()
+  check('host surface restores the default fill', fill(hostSurface) === 'rgb(255, 255, 255)')
+  hostSurface.remove()
+  hostStyle.remove()
 
   setup(page({toolbar: iconButton.repeat(2)}))
   const two = run()

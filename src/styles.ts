@@ -1,3 +1,6 @@
+// The wallpaper loader and video skins paint behind the entire DSH window.
+export const hostBackdropSelector = 'html:is([data-we-wallpaper],[data-dsh-backdrop-active],:has(body > [data-dsh-skin-layer="background"]))'
+
 /** Own UI plus the user's narrowly approved, reversible rc.2 sidebar markers. */
 export const chatStyles = String.raw`
 .dsh-chat-rename-input{box-sizing:border-box;width:100%;height:44px;padding:7px 14px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-lg);outline:none;background:transparent;font-size:14px;font-weight:400;line-height:22px;color:var(--dsw-alias-label-primary)}
@@ -162,6 +165,8 @@ html[data-dsh-chat-mode="chat"] [data-sidebar-scrollport]{grid-template-rows:0 0
 .dsh-chat-main-anchor{height:100%;min-width:0;width:100%;position:relative;background:var(--dsw-alias-bg-base,#fff)}
 .dsh-chat-web-surface{position:fixed;z-index:20;pointer-events:auto;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base,#fff);border-radius:0;overflow:hidden}
 .dsh-chat-web-content{position:relative;flex:1;min-height:0;display:flex}.dsh-chat-webview{display:flex;width:100%;height:100%;flex:1;border:0}
+${hostBackdropSelector} :is(.dsh-chat-main-anchor,.dsh-chat-web-surface){background:transparent}
+${hostBackdropSelector} .dsh-chat-webview:not([data-dsh-chat-external-sign-in]){color-scheme:normal}
 .dsh-chat-window-drag-row{position:absolute;left:0;z-index:3;display:none;pointer-events:none;user-select:none}
 html:is([data-platform="darwin"],[data-platform="win32"]) .dsh-chat-window-drag-row{display:block;-webkit-app-region:drag}
 .dsh-chat-window-drag-hole{position:absolute;top:0;height:100%;pointer-events:none;-webkit-app-region:no-drag}

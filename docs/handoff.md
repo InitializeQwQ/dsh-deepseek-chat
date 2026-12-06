@@ -2,9 +2,11 @@
 
 > 本文件只记录**当前**状态与最近一轮工作；历史候选细节见 [handoff-archive](handoff-archive.md)，按阶段的工作记录见 [worklog](worklog.md)，需求/架构/路线见 [requirements](requirements.md)、[architecture](architecture.md)、[roadmap](roadmap.md)。
 
+## 2026-12-06 CHAT 背景跟随 DSH
 
+DSH 启用壁纸、视频背景或鲸鱼娘视频层时，CHAT 容器和已识别的官网聊天画布透出同一层宿主背景。关闭背景后恢复官网底色。输入框和登录页继续使用官网样式。
 
-
+预编译分发检查、官网布局、启动和标题栏合成回归通过。使用本机 Electron 的独立测试窗口验证了 WebView 内外的背景像素连续。实际 DSH 会话和官网页面尚未验收。
 
 ## 2026-11-11 未发布改动：搜索重放防护加固（去掉 slot children 依赖）
 

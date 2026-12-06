@@ -4,6 +4,7 @@ import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { DesktopBrowserBridge, DesktopBrowserReservation } from '@deepseek-ai/dsh-client-ui-sidebar-browser/types'
 import { DshChatStyles, useDshChat, type DshChatBridgeProps, type WebsiteNotice } from './ui.js'
 import { translate } from './i18n.js'
+import { hostBackdropSelector } from './styles.js'
 import { parseWindowDragGeometry, websiteWindowDragScript } from './window-drag.js'
 import { emptyNavigation, parseWebsiteNavigation, websiteCommandScript, type WebsiteCommand } from './website-navigation.js'
 import { parseWebsiteSession, websiteSessionCaptureScript, websiteSessionRestoreScript } from './website-session.js'
@@ -298,7 +299,8 @@ export function DshChatWebSurface({ bridge, nativeBrowser }: PropsRuntime<'shell
       // Read only the public host font token; keep live changes in DSH settings in sync.
       const value = getComputedStyle(document.body).getPropertyValue('--dsh-content-font-size')
       const size = Number.parseFloat(value)
-      return executeScript(websiteCommandScript(command, Number.isFinite(size) ? size : 14, hostTheme(), bridge.getSnapshot().language))
+      return executeScript(websiteCommandScript(command, Number.isFinite(size) ? size : 14, hostTheme(), bridge.getSnapshot().language,
+        document.documentElement.matches(hostBackdropSelector)))
     }
     const active = () => {
       const snapshot=bridge.getSnapshot()
@@ -773,6 +775,7 @@ export function DshChatWebSurface({ bridge, nativeBrowser }: PropsRuntime<'shell
         // registry. The client takes that webview path over while CHAT is active
         // (redirecting primary+N to a website conversation), so keep the marker.
         'data-sidebar-browser-frame': 'webview',
+        'data-dsh-chat-external-sign-in': externalSignIn ? '' : undefined,
         'aria-label': t(externalSignIn ? '外部登录页面' : 'DeepSeek 官网，登录、聊天和历史由网页提供'),
       })}
       {(nativeBrowser === undefined || state.webError !== null || activeReservation === null || !presentationReady || projectionError || state.websiteAuthenticationStatus==='signed-out' || state.websiteAuthenticationStatus==='signing-out' || logoutError) && <div className={`dsh-chat-web-status${state.webError !== null || projectionError ? ' dsh-chat-web-status-error' : ''}`} role={state.webError !== null || projectionError ? 'alert' : 'status'}>
