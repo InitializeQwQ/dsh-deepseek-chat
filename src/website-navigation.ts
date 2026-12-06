@@ -546,11 +546,19 @@ export function adaptWebsiteNavigation(doc: Document, page: Pick<Location, 'orig
     const backdrop = `html[${backdropMarker}]:has([data-dsh-chat-content]):not([data-dsh-chat-settings-view],[data-dsh-chat-preparing])`
     // Existing conversations mount a separate footer with a direct fade layer.
     const historyFooter = `${backdrop} [data-dsh-chat-content] ._871cbca:has(> .d72636e2)`
+    // The scroll navigation mounts its decorative plate beside the tick list.
+    const messageRailPlate = `${backdrop} [data-dsh-chat-content] ._189b4a0 > ._6ffc3c9`
+    const thinkingTitle = `${backdrop} [data-dsh-chat-content] ._74c0879 > ._245c867:has(> ._5ab5d64)`
     const styleText=`${backdrop}{color-scheme:normal!important}
         ${backdrop},${backdrop} body,${backdrop} body *:has([data-dsh-chat-layout]),
         ${backdrop} :is([data-dsh-chat-layout],[data-dsh-chat-content],[data-dsh-chat-header-row]){background:transparent!important}
         ${historyFooter},${historyFooter} > :is(.d72636e2, ._0fcaa63),
         ${historyFooter} > .d72636e2::before,${historyFooter} > .d72636e2::after{background:transparent!important}
+        ${messageRailPlate},${messageRailPlate}::before,${messageRailPlate}::after{
+          background:transparent!important;box-shadow:none!important;backdrop-filter:none!important
+        }
+        ${thinkingTitle},${thinkingTitle}::before,${thinkingTitle}::after,
+        ${thinkingTitle} > :is(._5ab5d64, .c99b79f8){background:transparent!important}
         [data-dsh-chat-action-menu]{visibility:hidden!important;pointer-events:none!important}
         [${marker}],[data-dsh-chat-web-chrome]{display:none!important}
         [data-dsh-chat-layout]{grid-template-columns:minmax(0,1fr)!important}

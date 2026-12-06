@@ -28,6 +28,13 @@ window.fixtureDone = (async () => {
     .fixture-actions{text-align:right}
     ._0fcaa63{text-align:center;background:#161616;color:#aaa}
     article{height:100%;background:#efefef}
+    ._245c867,._5ab5d64,.c99b79f8{background:#161616}
+    ._245c867{color:#ccc}
+    .ds-think-content{background:#ddd}
+    ._189b4a0{position:fixed;right:10px;top:80px;isolation:isolate}
+    ._6ffc3c9{position:absolute;inset:0;z-index:-1;border-radius:16px;background:#161616;backdrop-filter:blur(8px)}
+    ._81e7b5e{padding:12px 8px;background:transparent;border:0}
+    .fae5876e{display:block;width:12px;height:3px;background:#6a9eff}
     .toolbar{position:absolute;top:25px;left:198px;display:flex;gap:2px;width:50px;height:16px}
     .iconbtn{width:16px;height:16px;flex:none;display:flex;align-items:center;justify-content:center}
     .iconbtn svg{width:16px;height:16px}
@@ -43,18 +50,30 @@ window.fixtureDone = (async () => {
   const composerMarkup = '<div class="_77cefa5"><textarea class="_27c9245" aria-label="Fictional composer"></textarea></div>'
   const historyComposerMarkup = composerMarkup.replace('</textarea>', '</textarea><div class="fixture-actions"><button>Send</button></div>')
   const historyFooterMarkup = `<div class="ds-virtual-list _2bd7b35" tabindex="0">
-    <div class="ds-virtual-list-items _6f2c522"><article>Fixture reply</article></div>
+    <div class="ds-virtual-list-items _6f2c522"><article>
+      <div class="_74c0879">
+        <div class="_245c867" role="button" aria-expanded="false">
+          <div class="_5ab5d64">Thinking complete</div><div class="c99b79f8"></div>
+        </div>
+        <div class="ds-think-content" hidden>Fixture thinking detail</div>
+      </div>
+      Fixture reply
+    </article></div>
     <div class="_871cbca">
       <div class="d72636e2"></div><div class="aaff8b8f">${historyComposerMarkup}</div>
       <div class="_0fcaa63">Fixture AI disclaimer</div>
     </div></div>`
+  const messageRailMarkup = `<div class="_189b4a0">
+    <div class="_6ffc3c9"></div>
+    <div class="_4ce999d"><button class="_81e7b5e" aria-label="Jump to reply"><span class="fae5876e"></span></button></div>
+  </div>`
   const page = ({toolbar = iconButton.repeat(3), newChat = true, profile = true, history = false} = {}) => `<!doctype html><html><head>${style}</head><body>
     <div class="host"><aside>
       <div class="toolbar">${toolbar}</div>
       ${newChat ? '<div class="new-chat" tabindex="0"><div class="ds-icon"><svg width="16" height="16"><path d="M2 2h12"/></svg></div><span>开启新对话</span></div>' : ''}
       <div class="history"><a href="/a/chat/s/abc-123">Fixture conversation</a></div>
       ${profile ? '<div class="profile" tabindex="0"><div class="avatar"></div><div class="nickname">Fixture new account</div><div class="ds-icon more"><svg width="16" height="16"><path d="M1 1L8 8"/></svg></div></div>' : ''}
-    </aside><main>${history ? historyFooterMarkup : composerMarkup}</main></div>
+    </aside><main>${history ? historyFooterMarkup + messageRailMarkup : composerMarkup}</main></div>
   </body></html>`
   const compactPage = `<!doctype html><html><head><style>
     html,body{margin:0;height:100%;font:14px Arial}
@@ -128,6 +147,17 @@ window.fixtureDone = (async () => {
   const footer = doc.querySelector('._871cbca')
   const fade = footer.querySelector('.d72636e2')
   const disclaimer = footer.querySelector('._0fcaa63')
+  const railPlate = doc.querySelector('._189b4a0 > ._6ffc3c9')
+  const railTick = doc.querySelector('._81e7b5e')
+  const tickMark = railTick.querySelector('.fae5876e')
+  let railClicks = 0
+  railTick.addEventListener('click', () => railClicks++)
+  const thinkingTitle = doc.querySelector('._245c867')
+  const thinkingDetail = doc.querySelector('.ds-think-content')
+  thinkingTitle.addEventListener('click', () => {
+    thinkingDetail.hidden = !thinkingDetail.hidden
+    thinkingTitle.setAttribute('aria-expanded', String(!thinkingDetail.hidden))
+  })
   const originalGradient = getComputedStyle(fade).backgroundImage
   run(snapshot, historyPath)
   check('history footer paints the native dark fill and fade by default',
@@ -143,6 +173,21 @@ window.fixtureDone = (async () => {
   check('fixture reproduces replies behind the editor before adaptation', replyPaintsAt(composerTop() + 5))
   run(snapshot, historyPath, true, paint)
   await waitFrame()
+  check('wallpaper removes only the message navigation plate paint',
+    fill(railPlate) === 'rgba(0, 0, 0, 0)' && getComputedStyle(railPlate).backdropFilter === 'none'
+    && fill(tickMark) === 'rgb(106, 158, 255)')
+  const tickBounds = tickMark.getBoundingClientRect()
+  doc.elementFromPoint(tickBounds.left + 1, tickBounds.top + 1)?.click()
+  check('the navigation tick remains clickable without the plate', railClicks === 1)
+  check('wallpaper removes the thinking title backgrounds and keeps its label color',
+    [thinkingTitle, ...thinkingTitle.children].every(node => fill(node) === 'rgba(0, 0, 0, 0)')
+    && getComputedStyle(thinkingTitle).color === 'rgb(204, 204, 204)')
+  thinkingTitle.click()
+  check('thinking title still opens the detail with its native styling',
+    thinkingTitle.getAttribute('aria-expanded') === 'true' && !thinkingDetail.hidden
+    && fill(thinkingDetail) === 'rgb(221, 221, 221)')
+  thinkingTitle.click()
+  check('thinking title still closes the detail', thinkingDetail.hidden)
   check('wallpaper reveals the bottom of an existing conversation',
     fill(footer) === 'rgba(0, 0, 0, 0)' && getComputedStyle(fade).backgroundImage === 'none')
   check('wallpaper clears both fade pseudo-elements',
@@ -208,6 +253,10 @@ window.fixtureDone = (async () => {
     getComputedStyle(footer).position === 'sticky' && list.clientHeight === transcriptSize[0]
     && list.style.getPropertyValue('--dsh-chat-dock-height') === ''
     && !list.parentElement.hasAttribute('data-dsh-chat-transcript-parent'))
+  check('turning off wallpaper restores the native message rail plate',
+    fill(railPlate) === 'rgb(22, 22, 22)' && getComputedStyle(railPlate).backdropFilter === 'blur(8px)')
+  check('turning off wallpaper restores the native thinking title background',
+    [thinkingTitle, ...thinkingTitle.children].every(node => fill(node) === 'rgb(22, 22, 22)'))
   check('turning off wallpaper restores the native history footer',
     fill(footer) === 'rgb(22, 22, 22)' && fill(disclaimer) === 'rgb(22, 22, 22)'
     && getComputedStyle(fade).backgroundImage === originalGradient)
