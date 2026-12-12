@@ -13,7 +13,7 @@ import { translate } from './i18n.js'
 import { authorizationSchema, DSH_CHAT_REMOTE_CONTRIBUTION } from './protocol.js'
 import type { AuthorizationState, DshChatClientMetadata, WebsiteSession } from './protocol.js'
 import { acquireChatStyles } from './styles.js'
-import { guardHarnessSearchReplay, DshChatBrandName, DshChatChatNavigation, DshChatChatPanel, DshChatLeadingControls, DshChatChatSettings, DshChatSettingsIcon, DshChatNewSessionAction, DshChatCompatibilityToast } from './ui.js'
+import { retainConversation, guardHarnessSearchReplay, DshChatBrandName, DshChatChatNavigation, DshChatChatPanel, DshChatLeadingControls, DshChatChatSettings, DshChatSettingsIcon, DshChatNewSessionAction, DshChatCompatibilityToast } from './ui.js'
 import type { DshChatUIBridge, DshChatViewState, DshChatViewportRect, WebsiteNotice } from './ui.js'
 import { DshChatWebSurface } from './web-surface.js'
 import { DshChatWindowDragSurface } from './window-drag-surface.js'
@@ -102,6 +102,7 @@ export function apply(ctx: Context): void {
   const mode = new ModeController({
     readPanel: () => ctx.layout.panelInfo.getSnapshot().activePanelId,
     selectPanel: panel => { ctx.layout.selectPanel(panel as MainPanelId | null) },
+    retainConversation: () => nativeBrowser && typeof document !== 'undefined' && typeof document.querySelectorAll === 'function' ? retainConversation(bridge) : null,
     mountChatNavigation: () => {
       const navigation = ctx.slots.inject('sidebar.workspaces', () => ctx.slots.register({ name: 'sidebar.workspaces', priority: -100, inject: () => ({ bridge }) }, DshChatChatNavigation))
       const leading = ctx.slots.inject('shell.leading', () => ctx.slots.register({name:'shell.leading',priority:-100,inject:()=>({bridge})}, DshChatLeadingControls))

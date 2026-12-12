@@ -7,10 +7,9 @@ import semver from 'semver'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'))
 // DSH app-boot still evaluates engines/peers with includePrerelease:true.
-// Keep each release line explicit: allow the 0.2.0 line from rc.1, the 0.2.1
-// line from rc.1 and the 0.2.2 line from rc.1; reject the early internal
-// prereleases (alpha/beta/rc.0) and every 0.2.3 prerelease. A bare <0.2.3
-// would accidentally admit 0.2.3-rc.*.
+// Keep each release line explicit: preserve the audited 0.2.0–0.2.2 lines
+// and accept the 0.3.0 line from its first public release candidate. Reject
+// early internal prereleases and the later, unaudited 0.4 line.
 const ranges = [pkg.engines.dsh, ...Object.entries(pkg.peerDependencies)
   .filter(([name]) => name.startsWith('@deepseek-ai/dsh-')).map(([, range]) => range)]
 assert.equal(ranges.length, 4)
@@ -21,7 +20,9 @@ const cases = [
   ['0.2.1-rc.1', true], ['0.2.1-rc.2', true], ['0.2.1-rc.3', true], ['0.2.1-rc.4', true], ['0.2.1-rc.99', true], ['0.2.1', true],
   ['0.2.2-0', false], ['0.2.2-alpha.2', false], ['0.2.2-alpha.3', false], ['0.2.2-beta.1', false], ['0.2.2-rc.0', false],
   ['0.2.2-rc.1', true], ['0.2.2-rc.2', true], ['0.2.2-rc.99', true], ['0.2.2', true],
-  ['0.2.3-0', false], ['0.2.3-alpha.1', false], ['0.2.3-rc.1', false], ['0.2.3', false], ['0.3.0-rc.1', false], ['1.0.0', false],
+  ['0.2.3-0', false], ['0.2.3-alpha.1', false], ['0.2.3-rc.1', false], ['0.2.3', false],
+  ['0.3.0-0', false], ['0.3.0-alpha.1', false], ['0.3.0-rc.0', false], ['0.3.0-rc.1', true],
+  ['0.3.0-rc.2', true], ['0.3.0', true], ['0.3.5', true], ['0.4.0-rc.1', false], ['1.0.0', false],
 ]
 for (const range of ranges) {
   assert(semver.validRange(range), `Invalid range: ${range}`)
@@ -35,4 +36,4 @@ for (const [name, version] of Object.entries(pkg.devDependencies)) if (name.star
 assert(!semver.satisfies('0.2.1-rc.3', '0.2.0-rc.2 || 0.2.1-rc.1 || 0.2.1-rc.2', { includePrerelease: true }), 'Historical rc.3 rejection must remain reproducible')
 assert(!semver.satisfies('0.2.2-rc.1', '0.2.0-rc.2 || >=0.2.1-rc.1 <0.2.2-0', { includePrerelease: true }), 'Historical 0.2.2 rejection must remain reproducible')
 assert(!semver.satisfies('0.2.0-rc.1', '0.2.0-rc.2 || >=0.2.1-rc.1 <0.2.2-0', { includePrerelease: true }), 'Historical 0.2.0-rc.1 rejection must remain reproducible')
-console.log(`Compatibility passed: ${cases.length} versions × ${ranges.length} aligned ranges; the 0.2.0 line from rc.1, the 0.2.1 line from rc.1 and the 0.2.2 line from rc.1 are allowed; early internal prereleases and all 0.2.3 prereleases are excluded.`)
+console.log(`Compatibility passed: ${cases.length} versions × ${ranges.length} aligned ranges; audited 0.2 releases and the 0.3 line from rc.1 are allowed; early internal prereleases and the unaudited 0.4 line are excluded.`)

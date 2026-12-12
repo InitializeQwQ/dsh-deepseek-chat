@@ -8,10 +8,10 @@ import { fileURLToPath } from 'node:url'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const ui = await readFile(path.join(root, 'src/ui.tsx'), 'utf8')
 const names = ui.match(/import \{([^}]+)\} from '@deepseek-ai\/dsh-client-ui-primitives'/)[1].split(',').map(name => name.trim())
-const shim = 'import React from \'react\';\n' + names.map(name => name === 'Tooltip' ? 'export const Tooltip=({children})=>children;'
+const shim = 'import React from \'react\';\n' + names.map(name => name === 'BrandWordmark' ? "export { BrandWordmark } from '@deepseek-ai/dsh-client-ui-primitives/src/client/BrandWordmark.tsx'" : name === 'Tooltip' ? 'export const Tooltip=({children})=>children;'
   : name === 'Button' ? 'export const Button=({children,...props})=>React.createElement(\'button\',props,children);'
   : `export const ${name}=()=>React.createElement('svg',{width:16,height:16,'aria-hidden':true});`).join('\n')
-const code = (await build({ absWorkingDir: root, entryPoints: ['tests/browser/switcher-alignment.fixture.js'], bundle: true, write: false, format: 'iife', platform: 'browser', target: 'chrome130', plugins: [{ name: 'native-primitives-stand-in', setup(plugin) { plugin.onResolve({ filter: /^@deepseek-ai\/dsh-client-ui-primitives$/ }, () => ({ path: 'primitives', namespace: 'fixture' })); plugin.onLoad({ filter: /.*/, namespace: 'fixture' }, () => ({ contents: shim, loader: 'js', resolveDir: root })) } }] })).outputFiles[0].text
+const code = (await build({ absWorkingDir: root, entryPoints: ['tests/browser/switcher-alignment.fixture.js'], jsx: 'automatic', bundle: true, write: false, format: 'iife', platform: 'browser', target: 'chrome130', plugins: [{ name: 'native-primitives-stand-in', setup(plugin) { plugin.onResolve({ filter: /^@deepseek-ai\/dsh-client-ui-primitives$/ }, () => ({ path: 'primitives', namespace: 'fixture' })); plugin.onLoad({ filter: /.*/, namespace: 'fixture' }, () => ({ contents: shim, loader: 'js', resolveDir: root })) } }] })).outputFiles[0].text
 // Geometry copied from the public 0.2.2 SidebarRoot CSS.
 const html = `<!doctype html><html><head><meta charset="utf-8"><style>
 body{margin:0;font:14px Arial;--dsw-specific-sidebar-fill:#202124;--dsw-alias-label-primary:#eee;--dsw-alias-border-l2:#333}

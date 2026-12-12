@@ -127,7 +127,9 @@ export declare function DshChatCompatibilityToast({ bridge }: DshChatBridgeProps
 /** Only the middle browsing region changes; the shipped shell and Settings stay mounted. */
 export { guardHarnessSearchReplay };
 export declare function DshChatChatNavigation({ bridge, wide, expandSidebar }: PropsRuntime<'sidebar.workspaces'> & DshChatBridgeProps): import("react/jsx-runtime").JSX.Element;
-/** Measures only this plugin's own element; website content lives in the retained overlay. */
+/** Keep the conversation mounted behind the existing website portal. */
+export declare function retainConversation(bridge: DshChatUIBridge): (() => void) | null;
+/** Fallback for standalone panels and older shells. */
 export declare function DshChatChatPanel({ bridge }: PropsRuntime<'main'> & DshChatBridgeProps): import("react/jsx-runtime").JSX.Element;
 /** Same public primitive icons, geometry and tooltip behavior as native rc.2 chrome. */
 export declare function DshChatLeadingControls({ bridge }: PropsRuntime<'shell.leading'> & DshChatBridgeProps): import("react/jsx-runtime").JSX.Element;

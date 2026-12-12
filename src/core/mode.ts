@@ -18,6 +18,7 @@ export interface ModeState {
 export interface NavigationPort {
   readPanel(): string | null
   selectPanel(panel: string | null): void
+  retainConversation?(): (() => void) | null
   mountChatNavigation(): () => void
   cancelAccount(accountId: string): void
 }
@@ -29,6 +30,7 @@ export class ModeController {
   private state: ModeState
   private readonly listeners = new Set<() => void>()
   private originalPanel: string | null = null
+  private releaseConversation: (() => void) | null = null
   private unmountChat: (() => void) | null = null
   private transitioning = false
   private disposed = false
@@ -82,7 +84,10 @@ export class ModeController {
     try {
       this.unmountChat = this.port.mountChatNavigation()
       this.state = { ...this.state, mode: 'chat', error: null }
-      this.port.selectPanel(CHAT_PANEL)
+      if (originalPanel === null && this.port.readPanel() === null) {
+        this.releaseConversation = this.port.retainConversation?.() ?? null
+      }
+      if (!this.releaseConversation) this.port.selectPanel(CHAT_PANEL)
       this.publish()
       return true
     } catch (error) {
@@ -107,7 +112,7 @@ export class ModeController {
         this.transitioning = true
         try { this.port.selectPanel(previous === CHAT_PANEL ? null : previous) } finally { this.transitioning = false }
       }
-    } else if (panel !== CHAT_PANEL && this.state.mode === 'chat') {
+    } else if (panel !== CHAT_PANEL && this.state.mode === 'chat' && (!this.releaseConversation || panel !== null)) {
       this.leave(false)
     }
   }
@@ -127,7 +132,7 @@ export class ModeController {
     // Recover the original panel while our own panel still exists. Do not
     // rewrite rightbar visibility/width/tab/fullscreen or a Harness Session.
     try {
-      if (restore) this.port.selectPanel(this.originalPanel)
+      if (restore && !this.releaseConversation) this.port.selectPanel(this.originalPanel)
     } catch {
       this.state = { ...this.state, error: '原面板已被移除，已返回 Harness 对话区。' }
       this.port.selectPanel(null)
@@ -139,6 +144,9 @@ export class ModeController {
   }
 
   private cleanupNavigation(): void {
+    const release = this.releaseConversation
+    this.releaseConversation = null
+    release?.()
     const cleanup = this.unmountChat
     this.unmountChat = null
     cleanup?.()

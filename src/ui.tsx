@@ -483,7 +483,50 @@ export function DshChatChatNavigation({ bridge, wide, expandSidebar }: PropsRunt
   </section>
 }
 
-/** Measures only this plugin's own element; website content lives in the retained overlay. */
+/** Keep the conversation mounted behind the existing website portal. */
+export function retainConversation(bridge: DshChatUIBridge) {
+  const seats = document.querySelectorAll<HTMLElement>('[data-slot="main"]')
+  const seat = seats[0], panel = seat?.parentElement
+  if (seats.length !== 1 || !seat || !panel || panel.childElementCount !== 1
+    || panel.closest('[inert]') || !panel.clientWidth || !panel.clientHeight) return null
+  const stop = observeChatViewport(panel, bridge)
+  seat.inert = true
+  panel.setAttribute('data-dsh-chat-retained', '')
+  return () => {
+    panel.removeAttribute('data-dsh-chat-retained')
+    seat.inert = false
+    stop()
+  }
+}
+
+function observeChatViewport(element: HTMLElement, bridge: DshChatUIBridge) {
+  bridge.attachViewport(element)
+  const measure = () => {
+    const rect = element.getBoundingClientRect()
+    bridge.updateViewport({ left: rect.left, top: rect.top, width: rect.width, height: rect.height,
+      borderRadius: readSurfaceBorderRadius(element), inert: element.closest('[inert]') !== null })
+  }
+  const observer = new ResizeObserver(measure)
+  observer.observe(element)
+  const shapeObserver = new MutationObserver(measure)
+  // Watch only the main slot's own ancestor chain; never the guest subtree.
+  let parent=element.parentElement
+  for(let depth=0;parent && depth<12;depth++,parent=parent.parentElement) {
+    observer.observe(parent)
+    shapeObserver.observe(parent,{attributes:true,attributeFilter:['class','style','inert','data-platform','data-windows-titlebar','data-fullscreen','data-sidebar-collapsed']})
+  }
+  window.addEventListener('resize', measure)
+  measure()
+  return () => {
+    observer.disconnect()
+    shapeObserver.disconnect()
+    window.removeEventListener('resize', measure)
+    bridge.attachViewport(null)
+    bridge.updateViewport(null)
+  }
+}
+
+/** Fallback for standalone panels and older shells. */
 export function DshChatChatPanel({ bridge }: PropsRuntime<'main'> & DshChatBridgeProps) {
   const state = useDshChat(bridge)
   const t = (text: string | null | undefined) => translate(state.language, text)
@@ -491,30 +534,7 @@ export function DshChatChatPanel({ bridge }: PropsRuntime<'main'> & DshChatBridg
   useLayoutEffect(() => {
     const element = anchor.current
     if (element === null) return
-    bridge.attachViewport(element)
-    const measure = () => {
-      const rect = element.getBoundingClientRect()
-      bridge.updateViewport({ left: rect.left, top: rect.top, width: rect.width, height: rect.height,
-        borderRadius: readSurfaceBorderRadius(element), inert: element.closest('[inert]') !== null })
-    }
-    const observer = new ResizeObserver(measure)
-    observer.observe(element)
-    const shapeObserver = new MutationObserver(measure)
-    // Watch only the main slot's own ancestor chain; never the guest subtree.
-    let parent=element.parentElement
-    for(let depth=0;parent && depth<12;depth++,parent=parent.parentElement) {
-      observer.observe(parent)
-      shapeObserver.observe(parent,{attributes:true,attributeFilter:['class','style','inert','data-platform','data-windows-titlebar','data-fullscreen','data-sidebar-collapsed']})
-    }
-    window.addEventListener('resize', measure)
-    measure()
-    return () => {
-      observer.disconnect()
-      shapeObserver.disconnect()
-      window.removeEventListener('resize', measure)
-      bridge.attachViewport(null)
-      bridge.updateViewport(null)
-    }
+    return observeChatViewport(element, bridge)
   }, [bridge])
   return <div className="dsh-chat-main-anchor" ref={anchor} aria-label={t("DeepSeek 官网聊天视图")}>
     <DshChatStyles />

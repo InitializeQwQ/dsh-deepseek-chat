@@ -10,7 +10,7 @@ import { Context } from '@deepseek-ai/cordis'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const require = createRequire(import.meta.url)
 const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'))
-const sdk = '0.2.2-rc.1'
+const sdk = '0.3.0-rc.1'
 for (const [name, version] of Object.entries(pkg.devDependencies)) {
   if (!name.startsWith('@deepseek-ai/dsh-')) continue
   assert.equal(version, sdk, `${name} must use the audited SDK`)
@@ -19,9 +19,22 @@ for (const [name, version] of Object.entries(pkg.devDependencies)) {
 
 // Execute the actual official Client factory, with the same shared identities
 // used by the shell, rather than a hand-written SlotRegistry stand-in.
-const moduleKeys = ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime',
-  '@deepseek-ai/dsh-client-ui-slots', '@deepseek-ai/cordis']
+const moduleKeys = ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', '@deepseek-ai/cordis']
 const modules = new Map(await Promise.all(moduleKeys.map(async name => [name, await import(name)])))
+const evaluateClientModule = async name => {
+  let registration
+  vm.runInNewContext(await readFile(require.resolve(`${name}/client`), 'utf8'), {
+    window: { __ModuleLoader__: { load: value => { registration = value } } },
+    queueMicrotask,
+  })
+  assert.equal(registration.id, name)
+  return registration.factory(request => {
+    assert(modules.has(request), `Unexpected shared-module request: ${request}`)
+    return modules.get(request)
+  })
+}
+const slotModule = await evaluateClientModule('@deepseek-ai/dsh-client-ui-slots')
+modules.set('@deepseek-ai/dsh-client-ui-slots/client', slotModule)
 let registration
 vm.runInNewContext(await readFile(require.resolve('@deepseek-ai/dsh-client-ui-renderer/client'), 'utf8'), {
   window: { __ModuleLoader__: { load: value => { registration = value } } },

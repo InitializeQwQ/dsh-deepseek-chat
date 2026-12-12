@@ -1579,6 +1579,20 @@ CHAT 网页收到切回 HARNESS 的快捷键时，如果焦点仍在 WebView，�
 
 启动回归 82 项、快捷键、快捷键录制、WebView 生命周期和预编译分发检查通过。隔离 Electron 窗口验证了用两次 Tab 在 WebView 和无输入框面板之间切换。实际 DSH 窗口待验收。
 
+## 2026-12-13 字标透明背景
+
+清除字标容器和 SVG 底色、框阴影，禁用内层重复滤镜。Edge check:switcher-alignment 11 项和 release:prepare 通过，实际主题待确认。
+
+## 2026-12-13 字标与对话切换
+
+字标按剩余宽度等比缩放。DSH 0.3 模块表将 primitives 包名与 /client 归一，现使用共享包名。普通对话在 CHAT 下保留挂载并禁用交互，其他面板或无法确认 main 时沿用原切换。Edge check:switcher-alignment 10 项（含三种宽度和 20 次往返）、check:window-contracts 48 项通过。实际桌面主题和长会话延迟待复测。
+
+## 2026-12-13 适配 DSH 0.3.0-rc.1
+
+将 `engines.dsh` 与 `dsh-credentials`、`dsh-typert-protocol`、`dsh-typert-registry` peers 扩展到 0.3.0-rc.1 起的 0.3 线，同时保留经过审计的 0.2.0–0.2.2 范围。开发依赖升级到 DSH SDK 0.3.0-rc.1、Cordis 4.2.0、React/React DOM 19.3.1 与 React 类型 19.2.2。primitives 运行时导入改用 `/client`，并在 `dsh.client.external` 声明 exact module request；`inert` 改为 React 19 所需的布尔属性。SDK 契约测试使用真实 0.3 Client factory，并将 `/client` 映射为宿主模块行。
+
+验证：`pnpm typecheck`、`pnpm check:compatibility`（36 个版本 × 4 范围）、`pnpm check:sdk-contracts`（11 项）、`pnpm release:prepare`（40 个编译文件）、`pnpm check:distribution` 与 `git diff --check` 通过。插件管理器列表显示 `deepseek-chat` 已启用且 active。当前可确认加载状态；CHAT 网页实测尚待验收。未发布、未提交、未推送。
+
 ## 2026-12-06 快速切换 Tab 时保持键盘焦点
 
 从 CHAT 切回 HARNESS 时，同步取消此前的输入框聚焦重试。焦点仍在网页或暂时落到文档时，交回 DSH 的焦点目标。HARNESS 中迟到的 WebView 焦点事件也会交回 DSH。模式快捷键匹配后，按住产生的重复事件会被消费，每次实际按键切换一次。

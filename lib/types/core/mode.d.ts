@@ -15,6 +15,7 @@ export interface ModeState {
 export interface NavigationPort {
     readPanel(): string | null;
     selectPanel(panel: string | null): void;
+    retainConversation?(): (() => void) | null;
     mountChatNavigation(): () => void;
     cancelAccount(accountId: string): void;
 }
@@ -25,6 +26,7 @@ export declare class ModeController {
     private state;
     private readonly listeners;
     private originalPanel;
+    private releaseConversation;
     private unmountChat;
     private transitioning;
     private disposed;

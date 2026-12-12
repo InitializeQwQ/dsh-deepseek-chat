@@ -1,7 +1,8 @@
 import React from 'react'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
-import { DshChatBrandControl } from '../../src/ui.tsx'
+import { DshChatBrandControl, DshChatBrandName, retainConversation } from '../../src/ui.tsx'
+import { ModeController } from '../../src/core/mode.ts'
 
 // Production component/CSS with the public 0.2.2 sidebar geometry; fictional state.
 window.fixtureDone = (async () => {
@@ -39,6 +40,39 @@ window.fixtureDone = (async () => {
   await frame(); await frame()
   check('a widened sidebar still aligns both right edges', Math.abs(right(modes()) - right(newSession())) <= 0.5)
   flushSync(() => root.unmount())
+  const row = document.querySelector('.native-logo-row')
+  row.innerHTML = '<span class="native-brand" style="display:flex;overflow:hidden"><span aria-hidden="true" style="display:flex;gap:5px"><i style="flex:none;width:24px"></i><span style="display:flex"><span data-slot="sidebar.brand.name"></span></span></span></span>'
+  const brandRoot = createRoot(row.querySelector('[data-slot]'))
+  state.switchPreferences.switchStyle = 'text'
+  flushSync(() => brandRoot.render(React.createElement(DshChatBrandName, { bridge: {...bridge, attachSidebar() {}} })))
+  const fits = async width => {
+    row.style.width = width + 'px'
+    await frame(); await frame()
+    const svg = row.querySelector('.dsh-chat-brand-wordmark')
+    return rect(svg).width > 30 && right(svg) <= right(row.firstChild) + 0.5 && right(svg) < left(row.querySelector('fieldset'))
+  }
+  check('full wordmark fits narrow, normal and wide rows', await fits(192) && await fits(256) && await fits(360))
+  const theme = document.createElement('style')
+  theme.textContent = '.native-brand svg {filter:drop-shadow(0 0 6px blue);background:navy}'
+  document.head.append(theme)
+  const mark = row.querySelector('.dsh-chat-brand-wordmark')
+  const inner = getComputedStyle(mark.querySelector('svg'))
+  check('transparent wordmark keeps a single theme glow', getComputedStyle(mark).filter.includes('drop-shadow') && inner.filter === 'none' && [inner, getComputedStyle(mark)].every(s => s.backgroundColor === 'rgba(0, 0, 0, 0)'))
+  theme.remove()
+  const panel = document.createElement('div')
+  panel.innerHTML = '<div data-slot="main" style="display:contents"><input></div>'
+  document.body.append(panel)
+  const input = panel.querySelector('input')
+  input.value = 'draft'
+  let selects = 0
+  const mode = new ModeController({ readPanel: () => null, selectPanel: () => selects++,
+    mountChatNavigation: () => () => {}, retainConversation: () => retainConversation({ attachViewport() {}, updateViewport() {} }) }, true)
+  mode.select('chat')
+  check('background conversation cannot take input', panel.firstChild.inert && getComputedStyle(panel).opacity === '0')
+  for (let i=0; i<20; i++) { mode.select('harness'); mode.select('chat') }
+  mode.dispose()
+  check('rapid switches avoid remounts and restore interactivity', !selects && !panel.firstChild.inert && input.isConnected && input.value === 'draft' && getComputedStyle(panel).opacity === '1')
+  flushSync(() => brandRoot.unmount())
   check('cleanup releases every fixture subscription', listeners.size === 0)
   return { results, limits: 'Synthetic public 0.2.2 sidebar geometry and production plugin CSS; not a live DSH window.' }
 })()

@@ -157,7 +157,7 @@ The plugin never stores passwords, cookies or message bodies, never reads tokens
 
 ## Compatibility
 
-Works with the latest **DSH Desktop 0.2.2 release line** (RCs and stable releases). DSH 0.2.3+ requires re-adaptation.
+Works with the **DSH Desktop 0.2.0–0.2.2 release lines** and the **0.3 line from 0.3.0-rc.1**. The 0.3.0-rc.1 adaptation passed SDK type, contract and distribution checks; later DSH major releases need revalidation.
 
 ## Uninstall
 

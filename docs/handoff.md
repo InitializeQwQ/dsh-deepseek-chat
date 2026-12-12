@@ -2,6 +2,20 @@
 
 > 本文件只记录**当前**状态与最近一轮工作；历史候选细节见 [handoff-archive](handoff-archive.md)，按阶段的工作记录见 [worklog](worklog.md)，需求/架构/路线见 [requirements](requirements.md)、[architecture](architecture.md)、[roadmap](roadmap.md)。
 
+## 2026-12-13 字标透明背景
+
+清除字标容器和 SVG 底色、框阴影，禁用内层重复滤镜。Edge check:switcher-alignment 11 项和 release:prepare 通过，实际主题待确认。
+
+## 2026-12-13 字标与对话切换
+
+字标按剩余宽度等比缩放。DSH 0.3 模块表将 primitives 包名与 /client 归一，现使用共享包名。普通对话在 CHAT 下保留挂载并禁用交互，其他面板或无法确认 main 时沿用原切换。Edge check:switcher-alignment 10 项（含三种宽度和 20 次往返）、check:window-contracts 48 项通过。实际桌面主题和长会话延迟待复测。
+
+## 2026-12-13 适配 DSH 0.3.0-rc.1
+
+当前 DSH 为 0.3.0-rc.1。`dsh-deepseek-chat` 的 engines 与三个 DSH peer 原先只接受 0.2 系列；开发 SDK、Cordis、React 及 React 类型也停留在 0.2.2-rc.1 / 4.1 / React 18。现已扩展兼容范围为既有 0.2.0–0.2.2 线加 0.3.0-rc.1 起的 0.3 线，并把开发 SDK 更新至 0.3.0-rc.1、Cordis 4.2、React 19.3.1。
+
+0.3 将 primitives 组件放在 `/client` 导出，插件运行时导入和 `dsh.client.external` 已更新。React 19 类型检查发现并修复 `inert` 布尔属性类型。已通过 `pnpm typecheck`、`pnpm check:compatibility`（36 版本 × 4 范围）、`pnpm check:sdk-contracts`（11 项）、`pnpm release:prepare`（40 个编译文件）及 `pnpm check:distribution`。插件管理器当前列表显示 `deepseek-chat` 已启用且 fiber active；这确认宿主接受该插件，实际 CHAT 网页功能仍需在 DSH 界面验收。未发布 npm、未改 DSH 安装包、未提交 Git。
+
 ## 2026-12-06 快速切换 Tab 时保持键盘焦点
 
 从 CHAT 切回 HARNESS 时，同步取消此前的输入框聚焦重试。焦点仍在网页或暂时落到文档时，交回 DSH 的焦点目标。HARNESS 中迟到的 WebView 焦点事件也会交回 DSH。模式快捷键匹配后，按住产生的重复事件会被消费，每次实际按键切换一次。
