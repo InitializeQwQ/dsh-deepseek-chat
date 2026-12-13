@@ -15,7 +15,7 @@ export interface ModeState {
 export interface NavigationPort {
     readPanel(): string | null;
     selectPanel(panel: string | null): void;
-    retainConversation?(): (() => void) | null;
+    retainConversation?(invalidated: () => void): (() => void) | null;
     mountChatNavigation(): () => void;
     cancelAccount(accountId: string): void;
 }
@@ -38,6 +38,8 @@ export declare class ModeController {
     updateAuthorization(authorization: ModeAuthorization): void;
     select(mode: Mode): boolean;
     private enter;
+    private releaseRetained;
+    private bindConversation;
     /** The original DSH navigation remains authoritative; never overwrite its state. */
     observePanel(panel: string | null): void;
     dispose(): void;

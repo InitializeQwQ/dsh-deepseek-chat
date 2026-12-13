@@ -275,6 +275,7 @@ export function DshChatBrandName({ bridge }: PropsRuntime<'sidebar.brand.name'> 
     const host = document.createElement('span')
     host.className = 'dsh-chat-brand-control-host'
     let releaseVisual: (() => void) | null = null
+    let visual: HTMLElement[] = []
     const reconcile = () => {
       if (!group.isConnected) { host.remove(); releaseVisual?.(); releaseVisual = null; return }
       bridge.attachSidebar(group)
@@ -287,7 +288,11 @@ export function DshChatBrandName({ bridge }: PropsRuntime<'sidebar.brand.name'> 
       // failed: mark the brand rows on their own, even when the stricter
       // new-session acceptance below says no.
       if (identity && brand && seat && identity.getAttribute('aria-hidden') === 'true') {
-        releaseVisual?.(); releaseVisual = markBrandVisual(identity, brand, seat)
+        if (!releaseVisual || visual[0] !== identity || visual[1] !== brand || visual[2] !== seat) {
+          releaseVisual?.()
+          visual = [identity, brand, seat]
+          releaseVisual = markBrandVisual(identity, brand, seat)
+        }
         group.removeAttribute('data-dsh-chat-brand-fallback')
       } else {
         releaseVisual?.(); releaseVisual = null
@@ -305,7 +310,7 @@ export function DshChatBrandName({ bridge }: PropsRuntime<'sidebar.brand.name'> 
     reconcile()
     setControlHost(host)
     const observer = new MutationObserver(reconcile)
-    observer.observe(host.parentElement?.parentElement ?? group, { childList: true, subtree: true })
+    observer.observe(host.parentElement ?? group, { childList: true, subtree: true })
     // Preserve the independent CSSOM recovery needed after plugin reloads.
     // Position, clipping and sidebar animations are entirely browser-owned.
     const styleRecovery = window.setInterval(() => ensureChatStyles(document), 250)
@@ -484,17 +489,27 @@ export function DshChatChatNavigation({ bridge, wide, expandSidebar }: PropsRunt
 }
 
 /** Keep the conversation mounted behind the existing website portal. */
-export function retainConversation(bridge: DshChatUIBridge) {
+export function retainConversation(bridge: DshChatUIBridge, invalidated: () => void) {
   const seats = document.querySelectorAll<HTMLElement>('[data-slot="main"]')
   const seat = seats[0], panel = seat?.parentElement
   if (seats.length !== 1 || !seat || !panel || panel.childElementCount !== 1
-    || panel.closest('[inert]') || !panel.clientWidth || !panel.clientHeight) return null
+    || panel.closest('[inert]') || !panel.clientWidth || !panel.clientHeight || panel.hasAttribute('data-dsh-chat-retained')) return null
   const stop = observeChatViewport(panel, bridge)
-  seat.inert = true
   panel.setAttribute('data-dsh-chat-retained', '')
+  // Only watch structural edges, never message updates inside the main slot.
+  const ancestors: HTMLElement[] = []
+  const structure = new MutationObserver(() => {
+    if (!seat.isConnected || seat.dataset.slot !== 'main' || seat.parentElement !== panel
+      || panel.childElementCount !== 1 || ancestors.some((node, i) => node.parentElement !== (ancestors[i+1] ?? null))) invalidated()
+  })
+  structure.observe(seat, { attributes: true, attributeFilter: ['data-slot'] })
+  for (let node: HTMLElement | null = panel; node; node = node.parentElement) {
+    ancestors.push(node)
+    structure.observe(node, { childList: true })
+  }
   return () => {
+    structure.disconnect()
     panel.removeAttribute('data-dsh-chat-retained')
-    seat.inert = false
     stop()
   }
 }

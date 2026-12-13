@@ -18,7 +18,7 @@ export interface ModeState {
 export interface NavigationPort {
   readPanel(): string | null
   selectPanel(panel: string | null): void
-  retainConversation?(): (() => void) | null
+  retainConversation?(invalidated: () => void): (() => void) | null
   mountChatNavigation(): () => void
   cancelAccount(accountId: string): void
 }
@@ -85,7 +85,7 @@ export class ModeController {
       this.unmountChat = this.port.mountChatNavigation()
       this.state = { ...this.state, mode: 'chat', error: null }
       if (originalPanel === null && this.port.readPanel() === null) {
-        this.releaseConversation = this.port.retainConversation?.() ?? null
+        this.bindConversation()
       }
       if (!this.releaseConversation) this.port.selectPanel(CHAT_PANEL)
       this.publish()
@@ -101,11 +101,35 @@ export class ModeController {
     }
   }
 
+  private releaseRetained(): void {
+    const release = this.releaseConversation
+    this.releaseConversation = null
+    release?.()
+  }
+
+  private bindConversation(): void {
+    const release = this.port.retainConversation?.(() => {
+      if (!release || release !== this.releaseConversation) return
+      this.releaseRetained()
+      const panel = this.port.readPanel()
+      if (panel !== null) { this.observePanel(panel); return }
+      try {
+        this.bindConversation()
+        if (!this.releaseConversation) this.port.selectPanel(CHAT_PANEL)
+      } catch { this.leave(false) }
+    })
+    this.releaseConversation = release ?? null
+  }
+
   /** The original DSH navigation remains authoritative; never overwrite its state. */
   observePanel(panel: string | null): void {
     const previous = this.lastPanel
     this.lastPanel = panel
     if (this.disposed || this.transitioning) return
+    if (panel === CHAT_PANEL && this.state.mode === 'chat') {
+      this.releaseRetained()
+      return
+    }
     if (panel === CHAT_PANEL && this.state.mode !== 'chat') {
       // Selecting the registered main key directly keeps the same compatibility check.
       if (!this.canEnter() || !this.enter(previous)) {
@@ -132,7 +156,7 @@ export class ModeController {
     // Recover the original panel while our own panel still exists. Do not
     // rewrite rightbar visibility/width/tab/fullscreen or a Harness Session.
     try {
-      if (restore && !this.releaseConversation) this.port.selectPanel(this.originalPanel)
+      if (restore && this.port.readPanel() === CHAT_PANEL) this.port.selectPanel(this.originalPanel)
     } catch {
       this.state = { ...this.state, error: '原面板已被移除，已返回 Harness 对话区。' }
       this.port.selectPanel(null)
@@ -144,9 +168,7 @@ export class ModeController {
   }
 
   private cleanupNavigation(): void {
-    const release = this.releaseConversation
-    this.releaseConversation = null
-    release?.()
+    this.releaseRetained()
     const cleanup = this.unmountChat
     this.unmountChat = null
     cleanup?.()

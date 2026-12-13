@@ -2,7 +2,7 @@ import React from 'react'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import { DshChatBrandControl, DshChatBrandName, retainConversation } from '../../src/ui.tsx'
-import { ModeController } from '../../src/core/mode.ts'
+import { CHAT_PANEL, ModeController } from '../../src/core/mode.ts'
 
 // Production component/CSS with the public 0.2.2 sidebar geometry; fictional state.
 window.fixtureDone = (async () => {
@@ -64,15 +64,56 @@ window.fixtureDone = (async () => {
   document.body.append(panel)
   const input = panel.querySelector('input')
   input.value = 'draft'
-  let selects = 0
-  const mode = new ModeController({ readPanel: () => null, selectPanel: () => selects++,
-    mountChatNavigation: () => () => {}, retainConversation: () => retainConversation({ attachViewport() {}, updateViewport() {} }) }, true)
+  let selects = 0, active = null, bindings = 0
+  const navigate = id => { active = id; mode.observePanel(id) }
+  const mode = new ModeController({ readPanel: () => active, selectPanel: id => { selects++; navigate(id) },
+    mountChatNavigation: () => () => {}, retainConversation: invalidated => retainConversation({
+      attachViewport(el) { if (el) bindings++ }, updateViewport() {} }, invalidated) }, true)
+  panel.style.cssText = 'height:320px;overflow:auto'
+  const log = document.createElement('div')
+  log.innerHTML = '<p>synthetic message</p>'.repeat(2000)
+  panel.firstChild.append(log)
+  panel.scrollTop = 300
   mode.select('chat')
-  check('background conversation cannot take input', panel.firstChild.inert && getComputedStyle(panel).opacity === '0')
-  for (let i=0; i<20; i++) { mode.select('harness'); mode.select('chat') }
-  mode.dispose()
+  input.focus()
+  check('background conversation cannot take input', document.activeElement !== input && getComputedStyle(panel).opacity === '0')
+  const samples = []
+  for (let i=0; i<20; i++) {
+    log.lastChild.textContent += ' stream'
+    await frame()
+    const start = performance.now()
+    mode.select('harness')
+    input.getBoundingClientRect()
+    samples.push(performance.now() - start)
+    mode.select('chat')
+  }
+  mode.select('harness')
+  check('long conversation keeps scroll and binds once per entry', panel.scrollTop === 300 && bindings === 21)
   check('rapid switches avoid remounts and restore interactivity', !selects && !panel.firstChild.inert && input.isConnected && input.value === 'draft' && getComputedStyle(panel).opacity === '1')
+  panel.firstChild.inert = true
+  mode.select('chat'); mode.select('harness')
+  check('existing host lock survives', panel.firstChild.inert)
+  panel.firstChild.inert = false
+  mode.select('chat'); panel.firstChild.inert = true; mode.select('harness')
+  check('lock acquired during chat survives', panel.firstChild.inert)
+  panel.firstChild.inert = false
+  mode.select('chat'); navigate(CHAT_PANEL); mode.select('harness')
+  check('explicit CHAT navigation restores original panel', active === null && mode.getSnapshot().mode === 'harness')
+  mode.select('chat')
+  const replacement = panel.cloneNode(true)
+  replacement.removeAttribute('data-dsh-chat-retained')
+  panel.replaceWith(replacement); await frame()
+  check('rebinds replacement panel', !panel.hasAttribute('data-dsh-chat-retained') && replacement.hasAttribute('data-dsh-chat-retained'))
+  replacement.remove(); await frame()
+  check('missing conversation uses registered panel', active === CHAT_PANEL && !replacement.hasAttribute('data-dsh-chat-retained'))
+  navigate('other'); mode.dispose()
+  check('external navigation wins', active === 'other' && mode.getSnapshot().mode === 'harness')
+  const mutations = new MutationObserver(() => {})
+  mutations.observe(row, {subtree:true, attributes:true, attributeFilter:['data-dsh-chat-brand-fill']})
+  row.append(document.createElement('i')); await Promise.resolve()
+  check('unchanged brand is not rewritten', mutations.takeRecords().length === 0)
+  mutations.disconnect()
   flushSync(() => brandRoot.unmount())
   check('cleanup releases every fixture subscription', listeners.size === 0)
-  return { results, limits: 'Synthetic public 0.2.2 sidebar geometry and production plugin CSS; not a live DSH window.' }
+  return { results, medianRestoreMs: samples.sort((a,b)=>a-b)[10], limits: 'Synthetic 2000-row DOM, synchronous restore through layout; not a native frame benchmark.' }
 })()

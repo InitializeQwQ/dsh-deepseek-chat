@@ -128,7 +128,7 @@ export declare function DshChatCompatibilityToast({ bridge }: DshChatBridgeProps
 export { guardHarnessSearchReplay };
 export declare function DshChatChatNavigation({ bridge, wide, expandSidebar }: PropsRuntime<'sidebar.workspaces'> & DshChatBridgeProps): import("react/jsx-runtime").JSX.Element;
 /** Keep the conversation mounted behind the existing website portal. */
-export declare function retainConversation(bridge: DshChatUIBridge): (() => void) | null;
+export declare function retainConversation(bridge: DshChatUIBridge, invalidated: () => void): (() => void) | null;
 /** Fallback for standalone panels and older shells. */
 export declare function DshChatChatPanel({ bridge }: PropsRuntime<'main'> & DshChatBridgeProps): import("react/jsx-runtime").JSX.Element;
 /** Same public primitive icons, geometry and tooltip behavior as native rc.2 chrome. */

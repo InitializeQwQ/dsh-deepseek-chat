@@ -2,6 +2,12 @@
 
 > 本文件只记录**当前**状态与最近一轮工作；历史候选细节见 [handoff-archive](handoff-archive.md)，按阶段的工作记录见 [worklog](worklog.md)，需求/架构/路线见 [requirements](requirements.md)、[architecture](architecture.md)、[roadmap](roadmap.md)。
 
+## 2026-12-13 交互锁和面板恢复回归
+
+修复 React 18/19 WebView 交互锁、外部选中 CHAT 后的恢复和主面板替换。隐藏对话只改插件标记，不写宿主 inert。缩小品牌观察范围。
+
+bash scripts/check-sdk-matrix.sh：0.2.2-rc.1 和 0.3.0-rc.1 各通过类型、11 项契约和 110 项网页启动测试。当前 SDK 另通过 19 项切换回归，旧 SDK 缺字标源码未运行布局测试。2000 行合成列表 20 次恢复同步布局中位约 1 ms，不含原生合成。窗口、快捷键、侧栏和 release:prepare 通过；实际桌面后台 CPU、内存和切换延迟待测。
+
 ## 2026-12-13 字标透明背景
 
 清除字标容器和 SVG 底色、框阴影，禁用内层重复滤镜。Edge check:switcher-alignment 11 项和 release:prepare 通过，实际主题待确认。

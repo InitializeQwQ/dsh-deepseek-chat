@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { createElement, useCallback, useEffect, useRef, useState } from 'react'
+import { createElement, useCallback, useEffect, useRef, useState, version as reactVersion } from 'react'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { DesktopBrowserBridge, DesktopBrowserReservation } from '@deepseek-ai/dsh-client-ui-sidebar-browser/types'
 import { DshChatStyles, useDshChat, type DshChatBridgeProps, type WebsiteNotice } from './ui.js'
@@ -32,6 +32,9 @@ function noticeText(notice: WebsiteNotice | null | undefined, t: (text: string) 
     default: return null
   }
 }
+
+// React 18 forwards inert as an unknown attribute; React 19 treats it as boolean.
+const inertProps = { inert: (reactVersion.startsWith('18.') ? '' : true) as true }
 
 /** Runs entirely in our guest. Only an enum crosses back; no draft text is exported or stored. */
 function websiteRefreshReadiness(doc: Document, origin: string): 'ready' | 'draft' | 'busy' | 'unavailable' {
@@ -797,7 +800,7 @@ export function DshChatWebSurface({ bridge, nativeBrowser }: PropsRuntime<'shell
     }}>
       <div ref={composerBlur} className="dsh-chat-composer-blur" />
     </div>
-    <section id="dsh-chat-website-surface" className="dsh-chat-web-surface" aria-label={t("DeepSeek 官网网页")} aria-hidden={!visible || rect?.inert} {...(rect?.inert ? { inert: true } : {})} style={{
+    <section id="dsh-chat-website-surface" className="dsh-chat-web-surface" aria-label={t("DeepSeek 官网网页")} aria-hidden={!visible || rect?.inert} {...(rect?.inert ? inertProps : {})} style={{
     zIndex: inSettings ? 0 : 14,
     visibility: visible ? 'visible' : 'hidden',
     display: (inSettings || state.mode==='chat') && rect ? 'flex' : 'none',
@@ -821,7 +824,7 @@ export function DshChatWebSurface({ bridge, nativeBrowser }: PropsRuntime<'shell
         className: 'dsh-chat-webview',
         // Keep the normal 0.2.7 focus attributes; only concealed, unsafe content
         // is inert, so it cannot retain keyboard/Tab interaction behind an error.
-        inert: guestUsable && !rect?.inert ? undefined : '',
+        ...(guestUsable && !rect?.inert ? {} : inertProps),
         style: { opacity: guestUsable ? 1 : 0, pointerEvents: guestUsable ? undefined : 'none' },
         name: activeReservation.native.lease,
         partition: activeReservation.native.partition,

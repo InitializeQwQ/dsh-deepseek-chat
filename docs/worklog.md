@@ -1579,6 +1579,12 @@ CHAT 网页收到切回 HARNESS 的快捷键时，如果焦点仍在 WebView，�
 
 启动回归 82 项、快捷键、快捷键录制、WebView 生命周期和预编译分发检查通过。隔离 Electron 窗口验证了用两次 Tab 在 WebView 和无输入框面板之间切换。实际 DSH 窗口待验收。
 
+## 2026-12-13 交互锁和面板恢复回归
+
+修复 React 18/19 WebView 交互锁、外部选中 CHAT 后的恢复和主面板替换。隐藏对话只改插件标记，不写宿主 inert。缩小品牌观察范围。
+
+bash scripts/check-sdk-matrix.sh：0.2.2-rc.1 和 0.3.0-rc.1 各通过类型、11 项契约和 110 项网页启动测试。当前 SDK 另通过 19 项切换回归，旧 SDK 缺字标源码未运行布局测试。2000 行合成列表 20 次恢复同步布局中位约 1 ms，不含原生合成。窗口、快捷键、侧栏和 release:prepare 通过；实际桌面后台 CPU、内存和切换延迟待测。
+
 ## 2026-12-13 字标透明背景
 
 清除字标容器和 SVG 底色、框阴影，禁用内层重复滤镜。Edge check:switcher-alignment 11 项和 release:prepare 通过，实际主题待确认。

@@ -102,7 +102,7 @@ export function apply(ctx: Context): void {
   const mode = new ModeController({
     readPanel: () => ctx.layout.panelInfo.getSnapshot().activePanelId,
     selectPanel: panel => { ctx.layout.selectPanel(panel as MainPanelId | null) },
-    retainConversation: () => nativeBrowser && typeof document !== 'undefined' && typeof document.querySelectorAll === 'function' ? retainConversation(bridge) : null,
+    retainConversation: invalidated => nativeBrowser && typeof document !== 'undefined' && typeof document.querySelectorAll === 'function' ? retainConversation(bridge, invalidated) : null,
     mountChatNavigation: () => {
       const navigation = ctx.slots.inject('sidebar.workspaces', () => ctx.slots.register({ name: 'sidebar.workspaces', priority: -100, inject: () => ({ bridge }) }, DshChatChatNavigation))
       const leading = ctx.slots.inject('shell.leading', () => ctx.slots.register({name:'shell.leading',priority:-100,inject:()=>({bridge})}, DshChatLeadingControls))
