@@ -67,6 +67,9 @@ export function adaptWebsiteNavigation(doc: Document, page: Pick<Location, 'orig
   const conversationError = '该对话不在当前官网列表，请刷新列表。'
   const styleId = 'dsh-chat-website-navigation-style'
   const backdropMarker = 'data-dsh-chat-host-backdrop'
+  const stopFade = 'dsh-chat-stop-thinking-fade'
+  const stopThinkingFade = () => doc.getElementById(styleId)?.dispatchEvent(new Event(stopFade))
+  if (!doc.documentElement.hasAttribute(backdropMarker)) stopThinkingFade()
   const preparingStyleId = 'dsh-chat-website-preparing-style'
   const owned = [marker, presentedMarker, missingSidebarMarker, fallbackMarker, fallbackErrorMarker, profileMarker, profileProofMarker, profileAvatarMarker, missingProfileMarker, navigationWidthMarker, expandingMarker, compactToggleMarker, 'data-dsh-chat-native-collapse-attempt', 'data-dsh-chat-action-menu', 'data-dsh-chat-conversation-error', 'data-dsh-chat-layout', 'data-dsh-chat-content', 'data-dsh-chat-web-chrome', 'data-dsh-chat-settings-dialog', 'data-dsh-chat-settings-host', 'data-dsh-chat-settings-tabs', 'data-dsh-chat-settings-pane', 'data-dsh-chat-settings-layout', 'data-dsh-chat-settings-chrome', 'data-dsh-chat-settings-appearance', 'data-dsh-chat-header-row', 'data-dsh-chat-header-title', 'data-dsh-chat-header-share', 'data-dsh-chat-header-title-host', 'data-dsh-chat-header-editor', 'data-dsh-chat-header-native-depth', 'data-dsh-chat-header-share-metrics', 'data-dsh-chat-header-empty', 'data-dsh-chat-header-absent', 'data-dsh-chat-desktop-chrome-tried', 'data-dsh-chat-header-motion-until', 'data-dsh-chat-header-motion-complete']
   const empty = (status: WebsiteNavigation['status']): WebsiteNavigation => ({ status, viewportWidth: doc.defaultView?.innerWidth, ...(status === 'sign-in' ? { authenticated: false } : {}), conversations: [], selectedHref: null, canCreate: false, error: null })
@@ -77,6 +80,7 @@ export function adaptWebsiteNavigation(doc: Document, page: Pick<Location, 'orig
   }
   const restore = (preserveConfirmedSettings = false, preserveCompactAttempt = false) => {
     clearSettings(preserveConfirmedSettings)
+    stopThinkingFade()
     if (!preserveConfirmedSettings) {doc.documentElement.removeAttribute('data-dsh-chat-host-theme');doc.documentElement.removeAttribute('data-dsh-chat-host-language')}
     doc.documentElement.removeAttribute(backdropMarker)
     doc.getElementById(styleId)?.remove()
@@ -103,6 +107,7 @@ export function adaptWebsiteNavigation(doc: Document, page: Pick<Location, 'orig
   }
   const signInNavigation = (): WebsiteNavigation => {
     clearSettings()
+    stopThinkingFade()
     doc.documentElement.removeAttribute(backdropMarker)
     for (const attribute of [profileMarker, profileProofMarker, profileAvatarMarker]) {
       doc.querySelectorAll(`[${attribute}]`).forEach(node => node.removeAttribute(attribute))
@@ -508,6 +513,7 @@ export function adaptWebsiteNavigation(doc: Document, page: Pick<Location, 'orig
     if (!newChat) return empty('unsupported')
     newChat.click()
   } else if (command.type === 'more') {
+    stopThinkingFade()
     doc.getElementById(styleId)?.remove()
     const scrollable = [...sidebar.querySelectorAll<HTMLElement>('*')].find(element => element.scrollHeight > element.clientHeight + 20
       && /auto|scroll/.test(getComputedStyle(element).overflowY))
@@ -549,6 +555,9 @@ export function adaptWebsiteNavigation(doc: Document, page: Pick<Location, 'orig
     // The scroll navigation mounts its decorative plate beside the tick list.
     const messageRailPlate = `${backdrop} [data-dsh-chat-content] ._189b4a0 > ._6ffc3c9`
     const thinkingTitle = `${backdrop} [data-dsh-chat-content] ._74c0879 > ._245c867:has(> ._5ab5d64)`
+    const fadeOffset = '--dsh-chat-thinking-edge'
+    const fadeMarker = 'data-dsh-chat-thinking-fade'
+    const fadeHeight = 24
     const sourceSummary = `${backdrop} [data-dsh-chat-content] .f93f59e4:has(> ._669a677)`
     const styleText=`${backdrop}{color-scheme:normal!important}
         ${backdrop},${backdrop} body,${backdrop} body *:has([data-dsh-chat-layout]),
@@ -560,6 +569,9 @@ export function adaptWebsiteNavigation(doc: Document, page: Pick<Location, 'orig
         }
         ${thinkingTitle},${thinkingTitle}::before,${thinkingTitle}::after,
         ${thinkingTitle} > :is(._5ab5d64, .c99b79f8){background:transparent!important}
+        ${thinkingTitle} ~ .ds-think-content[${fadeMarker}]{
+          mask-image:linear-gradient(transparent var(${fadeOffset}),#000 calc(var(${fadeOffset}) + ${fadeHeight}px))!important
+        }
         ${sourceSummary}:not(:hover){background:transparent!important}
         [data-dsh-chat-action-menu]{visibility:hidden!important;pointer-events:none!important}
         [${marker}],[data-dsh-chat-web-chrome]{display:none!important}
@@ -568,6 +580,60 @@ export function adaptWebsiteNavigation(doc: Document, page: Pick<Location, 'orig
     let style=doc.getElementById(styleId)
     if(!style){style=doc.createElement('style');style.id=styleId;doc.head.append(style)}
     if(style.textContent!==styleText) style.textContent=styleText
+    // The site's opaque sticky plate normally covers scrolling text. Fade the
+    // fragments themselves so the wallpaper remains visible beneath the title.
+    const view = doc.defaultView
+    const fadeRoot = 'data-dsh-chat-thinking-root'
+    if (view && content && settingsRoot.hasAttribute(backdropMarker) && !content.hasAttribute(fadeRoot)) {
+      stopThinkingFade()
+      const owner = style
+      const root = content
+      root.setAttribute(fadeRoot, '')
+      let masked = new Map<HTMLElement, number>()
+      let frame = 0
+      const apply = (next: Map<HTMLElement, number>) => {
+        for (const node of masked.keys()) if (!next.has(node)) {
+          node.removeAttribute(fadeMarker)
+          node.style.removeProperty(fadeOffset)
+        }
+        for (const [node, edge] of next) if (masked.get(node) !== edge) {
+          node.style.setProperty(fadeOffset, `${edge}px`)
+          if (!masked.has(node)) node.setAttribute(fadeMarker, '')
+        }
+        masked = next
+      }
+      const measure = () => {
+        frame = 0
+        const next = new Map<HTMLElement, number>()
+        for (const title of doc.querySelectorAll<HTMLElement>(thinkingTitle)) {
+          const rect = title.getBoundingClientRect()
+          const group = title.parentElement!
+          if (!rect.height || rect.bottom <= 0 || rect.top >= view.innerHeight || rect.top <= group.getBoundingClientRect().top) continue
+          // A single sticky title can cover several independently rendered fragments.
+          for (const node of group.querySelectorAll<HTMLElement>(':scope > .ds-think-content')) {
+            const bounds = node.getBoundingClientRect()
+            const edge = rect.bottom - bounds.top
+            if (bounds.height && edge > -fadeHeight) next.set(node, edge)
+          }
+        }
+        apply(next)
+      }
+      const schedule = () => { if (!frame) frame = view.requestAnimationFrame(measure) }
+      const observer = new MutationObserver(schedule)
+      observer.observe(root, { childList: true, subtree: true })
+      observer.observe(settingsRoot, { attributeFilter: ['data-dsh-chat-preparing', 'data-dsh-chat-settings-view'] })
+      doc.addEventListener('scroll', schedule, true)
+      view.addEventListener('resize', schedule)
+      owner.addEventListener(stopFade, () => {
+        observer.disconnect()
+        doc.removeEventListener('scroll', schedule, true)
+        view.removeEventListener('resize', schedule)
+        view.cancelAnimationFrame(frame)
+        apply(new Map())
+        root.removeAttribute(fadeRoot)
+      }, { once: true })
+      schedule()
+    }
     // Lock the verified title host before the site's first native collapse can start a positional transition.
     headerReady = adaptWebsiteHeader(doc, content, selected?.title ?? null, command.type === 'snapshot' ? command.headerInset ?? (Number.parseInt(settingsRoot.style.getPropertyValue('--dsh-chat-title-inset')) || 24) : Number.parseInt(settingsRoot.style.getPropertyValue('--dsh-chat-title-inset')) || 24)
     if(authenticated===true && command.type==='snapshot' && !command.showOriginal) collapseWebsiteSidebar(doc,track)

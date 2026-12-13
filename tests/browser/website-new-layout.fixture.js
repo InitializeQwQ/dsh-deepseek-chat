@@ -31,8 +31,9 @@ window.fixtureDone = (async () => {
     .f93f59e4{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;background:#161616;border:1px solid #444;border-radius:999px;color:#eee}
     .f93f59e4:hover{background:#222}
     ._245c867,._5ab5d64,.c99b79f8{background:#161616}
-    ._245c867{color:#ccc}
-    .ds-think-content{background:#ddd}
+    ._74c0879{position:relative}
+    ._245c867{position:sticky;top:0;z-index:7;height:34px;margin-bottom:2px;color:#ccc}
+    .ds-think-content{background:#ddd;height:100px}
     ._189b4a0{position:fixed;right:10px;top:80px;isolation:isolate}
     ._6ffc3c9{position:absolute;inset:0;z-index:-1;border-radius:16px;background:#161616;backdrop-filter:blur(8px)}
     ._81e7b5e{padding:12px 8px;background:transparent;border:0}
@@ -189,6 +190,38 @@ window.fixtureDone = (async () => {
   check('thinking title still opens the detail with its native styling',
     thinkingTitle.getAttribute('aria-expanded') === 'true' && !thinkingDetail.hidden
     && fill(thinkingDetail) === 'rgb(221, 221, 221)')
+  const settle = async () => { await waitFrame(); await waitFrame() }
+  const mask = node => getComputedStyle(node).maskImage
+  const fadeEdge = node => Number.parseFloat(node.style.getPropertyValue('--dsh-chat-thinking-edge'))
+  const second = thinkingDetail.cloneNode(true)
+  thinkingDetail.after(second)
+  await settle()
+  check('opening the detail leaves the first line at full opacity', mask(thinkingDetail) === 'none')
+  list.scrollTop = 48
+  await settle()
+  check('the fade starts at the bottom of the pinned transparent title',
+    mask(thinkingDetail).startsWith('linear-gradient(') && fadeEdge(thinkingDetail) === 46
+    && mask(thinkingTitle) === 'none' && mask(second) === 'none' && mask(reply) === 'none')
+  list.scrollTop = 96
+  await settle()
+  check('the same 24px fade continues across the fragment boundary',
+    fadeEdge(thinkingDetail) === 94 && fadeEdge(second) === -6 && mask(second).startsWith('linear-gradient('))
+  run(snapshot, historyPath)
+  check('disabling the wallpaper while pinned clears both masks and offsets',
+    [thinkingDetail, second].every(node => mask(node) === 'none' && Number.isNaN(fadeEdge(node))))
+  run(snapshot, historyPath, true, paint)
+  await settle()
+  check('enabling wallpaper while pinned restores the fade without scrolling', mask(second) !== 'none')
+  doc.documentElement.setAttribute('data-dsh-chat-settings-view', '')
+  await settle()
+  check('the settings view suspends thinking masks', mask(second) === 'none')
+  doc.documentElement.removeAttribute('data-dsh-chat-settings-view')
+  await settle()
+  check('closing settings restores pinned masks without scrolling', mask(second) !== 'none')
+  list.scrollTop = 0
+  await settle()
+  check('scrolling back restores both fragments', mask(thinkingDetail) === 'none' && mask(second) === 'none')
+  second.remove()
   thinkingTitle.click()
   check('thinking title still closes the detail', thinkingDetail.hidden)
   const sources = doc.querySelector('.f93f59e4')

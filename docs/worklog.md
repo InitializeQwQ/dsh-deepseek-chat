@@ -1604,3 +1604,9 @@ bash scripts/check-sdk-matrix.sh：0.2.2-rc.1 和 0.3.0-rc.1 各通过类型、1
 从 CHAT 切回 HARNESS 时，同步取消此前的输入框聚焦重试。焦点仍在网页或暂时落到文档时，交回 DSH 的焦点目标。HARNESS 中迟到的 WebView 焦点事件也会交回 DSH。模式快捷键匹配后，按住产生的重复事件会被消费，每次实际按键切换一次。
 
 启动浏览器回归 110 项和快捷键单测 19 项通过，覆盖连续退出与重进、焦点暂时为空、迟到焦点和长按。预编译分发检查通过。实际上下文洞察页面尚待验收。
+
+## 2026-12-13 已思考标题吸顶渐隐
+
+官网标题用底色和 24px 装饰层遮挡正文。透明壁纸使两者失效。现在按吸顶标题下沿和各段思考内容的相对位置设置渐变遮罩，滚动和内容变化按帧更新。停用壁纸、恢复官网布局和转入登录页面时清理监听与遮罩。
+
+`pnpm typecheck`、`pnpm release:prepare`、`pnpm check:distribution` 通过。默认 Chrome 路径不存在，指定 Microsoft Edge 后运行 `node scripts/check-website-new-layout.mjs`，75 项合成测试通过，含新增 8 项。实际桌面端滚动效果待确认。

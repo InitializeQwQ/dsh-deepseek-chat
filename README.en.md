@@ -10,7 +10,7 @@
 
 DeepSeek Chat is a **DSH Desktop plugin**: choose **CHAT** to use the real [DeepSeek Chat website](https://chat.deepseek.com/) inside DSH, and **HARNESS** to return to your previous workspace. The website keeps its own sign-in; the plugin never reuses your DSH account.
 
-Current release **0.2.33** · Built for **DSH Desktop** · The website follows DSH language, appearance and text size.
+Repository version **0.2.34** · Built for **DSH Desktop** · The website follows DSH language, appearance and text size.
 
 ## Highlights
 
@@ -78,7 +78,7 @@ Requires Git on the machine; on Windows install [Git for Windows](https://git-sc
 ### From a local package
 
 ```bash
-dsh plugin --profile desktop add /absolute/path/dsh-deepseek-chat-0.2.33.tgz
+dsh plugin --profile desktop add /absolute/path/dsh-deepseek-chat-0.2.34.tgz
 ```
 
 **Fully quit and reopen DSH** after installing or updating. Replace `desktop` with your profile name when using another profile.

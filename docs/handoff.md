@@ -2,6 +2,12 @@
 
 > 本文件只记录**当前**状态与最近一轮工作；历史候选细节见 [handoff-archive](handoff-archive.md)，按阶段的工作记录见 [worklog](worklog.md)，需求/架构/路线见 [requirements](requirements.md)、[architecture](architecture.md)、[roadmap](roadmap.md)。
 
+## 2026-12-13 透明壁纸下的已思考标题
+
+CHAT 在标题吸顶时按标题下沿遮住滚入标题的思考文字，并在下方 24px 渐显。滚回原位、关闭壁纸或进入设置页后解除遮罩。标题保持透明，展开和收起仍由官网控制。
+
+Edge 合成布局测试 75 项、类型检查和预编译分发检查通过。待桌面端使用鲸鱼壁纸复核长段思考内容的滚动显示。
+
 ## 2026-12-13 交互锁和面板恢复回归
 
 修复 React 18/19 WebView 交互锁、外部选中 CHAT 后的恢复和主面板替换。隐藏对话只改插件标记，不写宿主 inert。缩小品牌观察范围。
